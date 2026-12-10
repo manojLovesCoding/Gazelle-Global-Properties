@@ -1,0 +1,34 @@
+
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import cookieParser from "cookie-parser";
+
+const app = express();
+
+// Security middleware
+app.use(helmet());
+
+// CORS configuration
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || "http://localhost:3000",
+    credentials: true,
+  })
+);
+
+// Request parsing
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// Health check
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Gazelle Global Properties API is running.",
+    environment: process.env.NODE_ENV || "development",
+  });
+});
+
+export default app;

@@ -1,0 +1,213 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NPM Commands Documentation</title>
+    <link rel="stylesheet" href="npm-commands-documentation.css">
+</head>
+<body>
+
+    <main class="document">
+
+        <header class="header">
+            <span class="tag">TECHNICAL DOCUMENTATION</span>
+            <h1>NPM Commands Documentation</h1>
+            <p class="subtitle">
+                Understanding TypeScript Type Checking and Production Builds
+            </p>
+            <p class="date">Documentation Date: December 10, 2026</p>
+        </header>
+
+        <section>
+            <h2>1. Introduction</h2>
+            <p>
+                NPM (Node Package Manager) provides commands to manage
+                JavaScript and TypeScript projects. In modern development,
+                commands such as <code>npm run typecheck</code> and
+                <code>npm run build</code> help developers validate code
+                and prepare applications for production.
+            </p>
+            <p>
+                These two commands perform different tasks and are commonly
+                used in React, Next.js, Node.js and other JavaScript projects.
+            </p>
+        </section>
+
+        <section>
+            <h2>2. npm run typecheck</h2>
+            <p>
+                The <code>npm run typecheck</code> command checks the
+                TypeScript code for type-related errors without running
+                the application.
+            </p>
+
+            <h3>Purpose</h3>
+            <ul>
+                <li>Identifies incorrect variable types.</li>
+                <li>Detects passing strings instead of numbers.</li>
+                <li>Finds missing required properties.</li>
+                <li>Checks incorrect function arguments.</li>
+                <li>Identifies type mismatches.</li>
+            </ul>
+
+            <h3>Command</h3>
+            <div class="code-block">
+                <span>npm run typecheck</span>
+            </div>
+
+            <h3>Example</h3>
+            <p>
+                If a function expects a number but receives a string,
+                TypeScript can report a type error.
+            </p>
+
+            <div class="code-block">
+                <span>function add(a: number, b: number) {</span>
+                <span>    return a + b;</span>
+                <span>}</span>
+                <span></span>
+                <span>add("10", 20); // Type error</span>
+            </div>
+
+            <div class="info">
+                <strong>Result:</strong>
+                Helps developers identify TypeScript errors before
+                executing or deploying the application.
+            </div>
+        </section>
+
+        <section>
+            <h2>3. npm run build</h2>
+            <p>
+                The <code>npm run build</code> command creates an optimized
+                production version of the application.
+            </p>
+
+            <h3>Purpose</h3>
+            <ul>
+                <li>Compiles application code.</li>
+                <li>Bundles JavaScript and CSS files.</li>
+                <li>Optimizes resources for production.</li>
+                <li>Checks for build-time errors.</li>
+                <li>Generates production output files.</li>
+            </ul>
+
+            <h3>Command</h3>
+            <div class="code-block">
+                <span>npm run build</span>
+            </div>
+
+            <h3>Build Output</h3>
+            <p>
+                Depending on the framework, the generated production
+                files are typically stored in directories such as:
+            </p>
+
+            <div class="code-block">
+                <span>dist/</span>
+                <span>.next/</span>
+            </div>
+
+            <div class="info">
+                <strong>Result:</strong>
+                Prepares the application for deployment and production use.
+            </div>
+        </section>
+
+        <section>
+            <h2>4. Difference Between the Commands</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Command</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>npm run typecheck</td>
+                        <td>Checks TypeScript errors.</td>
+                    </tr>
+                    <tr>
+                        <td>npm run build</td>
+                        <td>Builds the application for production.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section>
+            <h2>5. How to Execute the Commands</h2>
+
+            <p>
+                Follow these steps to execute the commands in your project:
+            </p>
+
+            <ol>
+                <li>Open the project folder in your code editor.</li>
+                <li>Open the integrated terminal.</li>
+                <li>Navigate to the project root directory.</li>
+                <li>Execute the typecheck command.</li>
+                <li>After successful validation, execute the build command.</li>
+            </ol>
+
+            <h3>Step 1: Type Checking</h3>
+            <div class="code-block">
+                <span>npm run typecheck</span>
+            </div>
+
+            <h3>Step 2: Production Build</h3>
+            <div class="code-block">
+                <span>npm run build</span>
+            </div>
+        </section>
+
+        <section>
+            <h2>6. Recommended Practice</h2>
+            <p>
+                Developers should run both commands before deploying
+                an application. Type checking helps identify code-level
+                type errors, while the build command verifies that
+                the application can be compiled for production.
+            </p>
+        </section>
+
+        <section>
+            <h2>7. Important Note</h2>
+            <p>
+                These commands work only when the corresponding scripts
+                are defined in the project's
+                <code>package.json</code> file.
+            </p>
+
+            <h3>Example package.json</h3>
+            <div class="code-block">
+                <span>{</span>
+                <span>  "scripts": {</span>
+                <span>    "typecheck": "tsc --noEmit",</span>
+                <span>    "build": "vite build"</span>
+                <span>  }</span>
+                <span>}</span>
+            </div>
+            <p class="small-note">
+                Note: This is an illustrative example. Actual scripts
+                depend on the project's framework and configuration.
+            </p>
+        </section>
+
+        <footer>
+            <p>End of Documentation</p>
+            <p>NPM Commands | Technical Reference</p>
+        </footer>
+
+    </main>
+
+    <button class="print-button" onclick="window.print()">
+        Print / Save as PDF
+    </button>
+
+</body>
+</html>
