@@ -4,6 +4,8 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 
+import authRoutes from "./routes/auth.routes.js";
+
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 
@@ -34,10 +36,13 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
+// Authentication routes
+app.use("/api/auth", authRoutes);
+
 // Handle unknown routes
 app.use(notFound);
 
-// Global error handler (must be last)
+// Global error handler
 app.use(errorHandler);
 
 export default app;

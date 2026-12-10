@@ -1,0 +1,12 @@
+
+export const USER_ROLES = ["admin", "staff", "agent"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+export interface AuthenticatedUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+}
