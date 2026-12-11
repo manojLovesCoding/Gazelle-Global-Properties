@@ -102,6 +102,16 @@ export interface PublicPropertyResponse {
   };
 }
 
+
+export interface PublicPropertyDetailsResponse {
+  success: boolean;
+  message: string;
+  data: {
+    property: Property;
+  };
+}
+
+
 export interface PublicPropertyFilters {
   search?: string;
   purpose?: PropertyPurpose;

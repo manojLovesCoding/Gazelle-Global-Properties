@@ -4,6 +4,7 @@ import api from "@/lib/axios";
 import type {
   PublicPropertyFilters,
   PublicPropertyResponse,
+  PublicPropertyDetailsResponse,
 } from "@/types/property";
 
 export const getPublicProperties = async (
@@ -14,6 +15,16 @@ export const getPublicProperties = async (
     {
       params: filters,
     },
+  );
+
+  return response.data;
+};
+
+export const getPublicPropertyBySlug = async (
+  slug: string,
+): Promise<PublicPropertyDetailsResponse> => {
+  const response = await api.get<PublicPropertyDetailsResponse>(
+    `/public/properties/${encodeURIComponent(slug)}`,
   );
 
   return response.data;
