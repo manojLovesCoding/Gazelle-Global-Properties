@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
 import propertyRoutes from "./routes/property.routes.js";
+import enquiryRoutes from "./routes/enquiry.routes.js";
 
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
@@ -47,6 +48,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/properties", propertyRoutes);
 
 app.use("/api/public/properties", publicPropertyRoutes);
+
+app.use("/api/public/enquiries", enquiryRoutes);
 
 // Handle unknown routes
 app.use(notFound);
