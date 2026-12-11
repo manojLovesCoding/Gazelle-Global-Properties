@@ -9,6 +9,7 @@ import propertyRoutes from "./routes/property.routes.js";
 
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
+import publicPropertyRoutes from "./routes/public-property.routes.js";
 
 const app = express();
 
@@ -44,6 +45,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
 
 app.use("/api/properties", propertyRoutes);
+
+app.use("/api/public/properties", publicPropertyRoutes);
 
 // Handle unknown routes
 app.use(notFound);
