@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -6,6 +5,7 @@ import cookieParser from "cookie-parser";
 
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
+import propertyRoutes from "./routes/property.routes.js";
 
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
@@ -20,7 +20,7 @@ app.use(
   cors({
     origin: process.env.CLIENT_URL || "http://localhost:3000",
     credentials: true,
-  })
+  }),
 );
 
 // Request parsing middleware
@@ -42,6 +42,8 @@ app.use("/api/auth", authRoutes);
 
 // User management routes
 app.use("/api/users", userRoutes);
+
+app.use("/api/properties", propertyRoutes);
 
 // Handle unknown routes
 app.use(notFound);
