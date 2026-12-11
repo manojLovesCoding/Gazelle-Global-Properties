@@ -11,6 +11,7 @@ import {
   updatePropertyByAgentSchema,
   updatePropertyStatusSchema,
 } from "../validations/property.validation.js";
+import { deletePropertySchema } from "../validations/property-deletion.validation.js";
 import {
   PROPERTY_PURPOSES,
   PROPERTY_CATEGORIES,
@@ -134,7 +135,9 @@ export const getProperties: RequestHandler = async (req, res, next) => {
       throw new ApiError(400, "Invalid pagination parameters.");
     }
 
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = {
+      isDeleted: { $ne: true },
+    };
 
     // Agents can only see their assigned properties.
     if (req.user.role === "agent") {
@@ -254,6 +257,7 @@ export const getPropertyById: RequestHandler = async (req, res, next) => {
 
     const filter: Record<string, unknown> = {
       _id: id,
+      isDeleted: { $ne: true },
     };
 
     // Agents can access only properties assigned to them.
@@ -334,6 +338,7 @@ export const updateProperty: RequestHandler = async (req, res, next) => {
 
     const filter: Record<string, unknown> = {
       _id: id,
+      isDeleted: { $ne: true },
     };
 
     // Agents can update only their assigned properties.
@@ -420,7 +425,10 @@ export const updatePropertyStatus: RequestHandler = async (req, res, next) => {
       );
     }
 
-    const property = await Property.findById(id);
+    const property = await Property.findOne({
+      _id: id,
+      isDeleted: { $ne: true },
+    });
 
     if (!property) {
       throw new ApiError(404, "Property not found.");
@@ -460,6 +468,75 @@ export const updatePropertyStatus: RequestHandler = async (req, res, next) => {
       message: `Property status changed from "${currentStatus}" to "${nextStatus}" successfully.`,
       data: {
         property,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteProperty: RequestHandler = async (req, res, next) => {
+  try {
+    if (!req.user) {
+      throw new ApiError(401, "Authentication required.");
+    }
+
+    // Only Admin can permanently delete properties.
+    if (req.user.role !== "admin") {
+      throw new ApiError(403, "Only Admin can permanently delete properties.");
+    }
+
+    const { id } = req.params;
+
+    if (!id || !isValidObjectId(id)) {
+      throw new ApiError(400, "Invalid property ID.");
+    }
+
+    // Validate explicit deletion confirmation.
+    const validation = deletePropertySchema.safeParse(req.body);
+
+    if (!validation.success) {
+      throw new ApiError(
+        400,
+        validation.error.issues.map((issue) => issue.message).join(" "),
+      );
+    }
+
+    // Find only properties that have not already been deleted.
+    const property = await Property.findOne({
+      _id: id,
+      isDeleted: { $ne: true },
+    });
+
+    if (!property) {
+      throw new ApiError(404, "Property not found.");
+    }
+
+    // Permanent deletion is allowed only for draft or archived properties.
+    if (!["draft", "archived"].includes(property.status)) {
+      throw new ApiError(
+        400,
+        "Only draft or archived properties can be permanently deleted. Archive the property first.",
+      );
+    }
+
+    // Soft delete: preserve the MongoDB document.
+    property.isDeleted = true;
+    property.deletedAt = new Date();
+    property.deletedBy = req.user.id;
+    property.updatedBy = req.user.id;
+
+    await property.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Property deleted successfully.",
+      data: {
+        propertyId: property._id,
+        status: property.status,
+        isDeleted: property.isDeleted,
+        deletedAt: property.deletedAt,
+        deletedBy: property.deletedBy,
       },
     });
   } catch (error) {

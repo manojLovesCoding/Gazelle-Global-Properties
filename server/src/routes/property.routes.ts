@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import {
   createProperty,
+  deleteProperty,
   getProperties,
   getPropertyById,
   updateProperty,
@@ -24,5 +25,7 @@ router.post("/", authorize("admin", "staff"), createProperty);
 router.patch("/:id/status", authorize("admin", "staff"), updatePropertyStatus);
 
 router.patch("/:id", authorize("admin", "staff", "agent"), updateProperty);
+
+router.delete("/:id", authorize("admin"), deleteProperty);
 
 export default router;

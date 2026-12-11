@@ -79,6 +79,10 @@ export interface IProperty {
   isFeatured: boolean;
   publishedAt?: Date;
 
+  isDeleted: boolean;
+  deletedAt?: Date;
+  deletedBy?: Types.ObjectId;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -291,6 +295,21 @@ const propertySchema = new Schema<IProperty>(
     publishedAt: {
       type: Date,
     },
+
+    isDeleted: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
+
+    deletedAt: {
+      type: Date,
+    },
+
+    deletedBy: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+    },
   },
   {
     timestamps: true,
@@ -303,6 +322,7 @@ propertySchema.index({ "location.city": 1, "location.locality": 1 });
 propertySchema.index({ "price.amount": 1 });
 propertySchema.index({ assignedAgent: 1 });
 propertySchema.index({ createdAt: -1 });
+propertySchema.index({ isDeleted: 1, status: 1 });
 
 const Property =
   mongoose.models.Property ||
