@@ -200,14 +200,22 @@ export const getEnquiryById: RequestHandler = async (req, res, next) => {
       throw new ApiError(404, "Enquiry not found.");
     }
 
-    if (
-      req.user?.role === "agent" &&
-      enquiry.assignedAgent?.toString() !== req.user.id
-    ) {
-      throw new ApiError(
-        403,
-        "You do not have permission to access this enquiry.",
-      );
+    if (req.user?.role === "agent") {
+      const assignedAgentId = enquiry.assignedAgent
+        ? String(
+            typeof enquiry.assignedAgent === "object" &&
+              "_id" in enquiry.assignedAgent
+              ? enquiry.assignedAgent._id
+              : enquiry.assignedAgent,
+          )
+        : "";
+
+      if (assignedAgentId !== req.user.id) {
+        throw new ApiError(
+          403,
+          "You do not have permission to access this enquiry.",
+        );
+      }
     }
 
     res.status(200).json({

@@ -1,14 +1,17 @@
+
 import type { RequestHandler } from "express";
+
+import { isValidObjectId } from "mongoose";
 
 import User from "../models/User.js";
 import ApiError from "../utils/ApiError.js";
 import { hashPassword } from "../utils/password.js";
+
 import {
   createUserSchema,
   updateUserSchema,
   updateUserStatusSchema,
 } from "../validations/user.validation.js";
-import { isValidObjectId } from "mongoose";
 
 export const createUser: RequestHandler = async (req, res, next) => {
   try {
@@ -73,7 +76,6 @@ export const getUsers: RequestHandler = async (req, res, next) => {
     const roleValue = req.query.role;
     const statusValue = req.query.status;
 
-    // Validate pagination parameters
     const page = pageValue === undefined ? 1 : Number(pageValue);
     const limit = limitValue === undefined ? 10 : Number(limitValue);
 
@@ -99,7 +101,6 @@ export const getUsers: RequestHandler = async (req, res, next) => {
 
     const filter: Record<string, unknown> = {};
 
-    // Search by name or email
     if (typeof searchValue === "string" && searchValue.trim()) {
       const escapedSearch = searchValue
         .trim()
@@ -110,7 +111,6 @@ export const getUsers: RequestHandler = async (req, res, next) => {
       filter.$or = [{ name: searchRegex }, { email: searchRegex }];
     }
 
-    // Filter by role
     if (typeof roleValue === "string") {
       if (!["staff", "agent"].includes(roleValue)) {
         throw new ApiError(
@@ -124,7 +124,6 @@ export const getUsers: RequestHandler = async (req, res, next) => {
       filter.role = { $in: ["staff", "agent"] };
     }
 
-    // Filter by account status
     if (typeof statusValue === "string") {
       if (!["active", "inactive"].includes(statusValue)) {
         throw new ApiError(400, "Invalid account status.");
@@ -159,6 +158,30 @@ export const getUsers: RequestHandler = async (req, res, next) => {
           hasNextPage: page * limit < totalUsers,
           hasPreviousPage: page > 1,
         },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/users/active-agents
+// Admin and Staff can retrieve active Agent options for enquiry assignment.
+export const getActiveAgents: RequestHandler = async (_req, res, next) => {
+  try {
+    const agents = await User.find({
+      role: "agent",
+      isActive: true,
+    })
+      .select("_id name email")
+      .sort({ name: 1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      message: "Active Agents retrieved successfully.",
+      data: {
+        agents,
       },
     });
   } catch (error) {
