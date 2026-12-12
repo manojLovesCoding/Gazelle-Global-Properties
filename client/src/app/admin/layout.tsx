@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,6 +6,7 @@ import { LoaderCircle } from "lucide-react";
 
 import AdminSidebar from "@/components/admin/AdminSidebar";
 import AdminHeader from "@/components/admin/AdminHeader";
+
 import useAdminAuth from "@/hooks/useAdminAuth";
 
 import type { ReactNode } from "react";
@@ -28,8 +28,7 @@ const getPageTitle = (pathname: string): string => {
     return routes[pathname];
   }
 
-  if (pathname.startsWith("/admin/properties/") &&
-      pathname.endsWith("/edit")) {
+  if (pathname.startsWith("/admin/properties/") && pathname.endsWith("/edit")) {
     return "Edit Property";
   }
 
@@ -48,66 +47,79 @@ const getPageTitle = (pathname: string): string => {
   return "Administration";
 };
 
-export default function AdminLayout({
-  children,
-}: AdminLayoutProps) {
+export default function AdminLayout({ children }: AdminLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const {
-    user,
-    loading,
-    isAuthorized,
-    logout,
-  } = useAdminAuth();
+  const { user, loading, logout } = useAdminAuth();
+
+  const isAdmin = user?.role === "admin";
 
   const pageTitle = getPageTitle(pathname);
 
   useEffect(() => {
-    if (!loading && (!user || !isAuthorized)) {
+    if (loading) {
+      return;
+    }
+
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+
+    if (user.role === "staff") {
+      router.replace("/staff");
+      return;
+    }
+
+    if (user.role === "agent") {
+      router.replace("/agent");
+      return;
+    }
+
+    if (user.role !== "admin") {
       router.replace("/login");
     }
-  }, [loading, user, isAuthorized, router]);
+  }, [loading, user, router]);
 
   const handleLogout = async () => {
     await logout();
     router.replace("/login");
   };
 
-  if (loading || !user || !isAuthorized) {
+  if (loading || !user || !isAdmin) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F7F5EF]">
         <div className="flex items-center gap-3 text-[#123C32]">
           <LoaderCircle className="h-6 w-6 animate-spin" />
-          <span className="text-sm">
-            Verifying dashboard access...
-          </span>
+          <span className="text-sm">Verifying administrator access...</span>
         </div>
       </main>
     );
   }
 
+  const sidebarProps = {
+    isOpen: sidebarOpen,
+    onClose: () => setSidebarOpen(false),
+  };
+
+  const headerProps = {
+    title: pageTitle,
+    onMenuClick: () => setSidebarOpen(true),
+    user,
+    onLogout: () => void handleLogout(),
+  };
+
   return (
     <div className="min-h-screen bg-[#F7F5EF]">
-      <AdminSidebar
-  isOpen={sidebarOpen}
-  onClose={() => setSidebarOpen(false)}
-  role={user.role}
-/>
+      <AdminSidebar {...sidebarProps} />
 
       <div className="min-h-screen lg:pl-72">
-        <AdminHeader
-          title={pageTitle}
-          onMenuClick={() => setSidebarOpen(true)}
-          user={user}
-          onLogout={() => void handleLogout()}
-        />
+        <AdminHeader {...headerProps} />
 
-        <main className="min-h-[calc(100vh-5rem)]">
-          {children}
-        </main>
+        <main className="min-h-[calc(100vh-5rem)]">{children}</main>
       </div>
     </div>
   );

@@ -13,21 +13,18 @@ import {
   ChevronRight,
   X,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
-import type { UserRole } from "@/types/auth";
+import type { LucideIcon } from "lucide-react";
 
 interface AdminSidebarProps {
   isOpen: boolean;
   onClose: () => void;
-  role: UserRole;
 }
 
 interface NavigationItem {
   title: string;
   href: string;
   icon: LucideIcon;
-  roles: UserRole[];
 }
 
 const navigationItems: NavigationItem[] = [
@@ -35,44 +32,34 @@ const navigationItems: NavigationItem[] = [
     title: "Dashboard",
     href: "/admin",
     icon: LayoutDashboard,
-    roles: ["admin", "staff", "agent"],
   },
   {
     title: "Properties",
     href: "/admin/properties",
     icon: Building2,
-    roles: ["admin", "staff", "agent"],
   },
   {
     title: "Enquiries",
     href: "/admin/enquiries",
     icon: MessageSquare,
-    roles: ["admin", "staff", "agent"],
   },
   {
     title: "Team Members",
     href: "/admin/users",
     icon: Users,
-    roles: ["admin"],
   },
   {
     title: "Settings",
     href: "/admin/settings",
     icon: Settings,
-    roles: ["admin"],
   },
 ];
 
 export default function AdminSidebar({
   isOpen,
   onClose,
-  role,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-
-  const visibleNavigationItems = navigationItems.filter((item) =>
-    item.roles.includes(role),
-  );
 
   return (
     <>
@@ -123,11 +110,11 @@ export default function AdminSidebar({
 
         <div className="flex-1 overflow-y-auto px-4 py-6">
           <p className="mb-4 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-gray-400">
-            Main Menu
+            Administration
           </p>
 
           <nav className="space-y-1">
-            {visibleNavigationItems.map((item) => {
+            {navigationItems.map((item) => {
               const Icon = item.icon;
 
               const isActive =

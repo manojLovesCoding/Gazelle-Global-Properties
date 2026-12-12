@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -15,13 +15,34 @@ import {
 } from "lucide-react";
 import { isAxiosError } from "axios";
 
-import { clearAuthSession, loginUser } from "@/services/auth.service";
+import {
+  clearAuthSession,
+  getAuthToken,
+  getCurrentUser,
+  loginUser,
+  restoreAuthSession,
+} from "@/services/auth.service";
+
+import type { AuthUser } from "@/types/auth";
 
 const roleLabels = {
   admin: "Administrator",
   staff: "Staff Member",
   agent: "Property Agent",
 } as const;
+
+const getDashboardRoute = (role: AuthUser["role"]): string => {
+  switch (role) {
+    case "admin":
+      return "/admin";
+    case "staff":
+      return "/staff";
+    case "agent":
+      return "/agent";
+    default:
+      return "/login";
+  }
+};
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -30,7 +51,55 @@ export default function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isActive = true;
+
+    const checkExistingSession = async () => {
+      try {
+        restoreAuthSession();
+
+        if (!getAuthToken()) {
+          return;
+        }
+
+        const user = await getCurrentUser();
+
+        if (!isActive) {
+          return;
+        }
+
+        if (!user.isActive) {
+          clearAuthSession();
+          setError(
+            "Your account is inactive. Please contact the administrator.",
+          );
+          return;
+        }
+
+        if (["admin", "staff", "agent"].includes(user.role)) {
+          router.replace(getDashboardRoute(user.role));
+          return;
+        }
+
+        clearAuthSession();
+      } catch {
+        clearAuthSession();
+      } finally {
+        if (isActive) {
+          setCheckingSession(false);
+        }
+      }
+    };
+
+    void checkExistingSession();
+
+    return () => {
+      isActive = false;
+    };
+  }, [router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -46,17 +115,21 @@ export default function AdminLoginPage() {
 
       if (!["admin", "staff", "agent"].includes(user.role)) {
         clearAuthSession();
-        setError("Access denied. You are not authorized to access this portal.");
+        setError(
+          "Access denied. You are not authorized to access this portal.",
+        );
         return;
       }
 
       if (!user.isActive) {
         clearAuthSession();
-        setError("Your account is inactive. Please contact the administrator.");
+        setError(
+          "Your account is inactive. Please contact the administrator.",
+        );
         return;
       }
 
-      router.replace("/admin");
+      router.replace(getDashboardRoute(user.role));
     } catch (err) {
       const message = isAxiosError(err)
         ? err.response?.data?.message
@@ -71,6 +144,17 @@ export default function AdminLoginPage() {
       setLoading(false);
     }
   };
+
+  if (checkingSession) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#F7F5EF]">
+        <div className="flex items-center gap-3 text-[#123C32]">
+          <LoaderCircle className="h-6 w-6 animate-spin" />
+          <span className="text-sm">Checking your session...</span>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F5EF] px-5 py-12">

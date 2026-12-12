@@ -81,12 +81,13 @@ export default function useAdminAuth(): UseAdminAuthReturn {
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      await logoutUser();
-    } finally {
-      setUser(null);
-    }
-  }, []);
+  try {
+    await logoutUser();
+  } finally {
+    clearAuthSession();
+    setUser(null);
+  }
+}, []);
 
   const isAdmin = user?.role === "admin";
   const isStaff = user?.role === "staff";
