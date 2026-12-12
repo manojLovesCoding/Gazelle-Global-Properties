@@ -28,6 +28,11 @@ const getPageTitle = (pathname: string): string => {
     return routes[pathname];
   }
 
+  if (pathname.startsWith("/admin/properties/") &&
+      pathname.endsWith("/edit")) {
+    return "Edit Property";
+  }
+
   if (pathname.startsWith("/admin/properties/")) {
     return "Property Management";
   }
@@ -54,31 +59,30 @@ export default function AdminLayout({
   const {
     user,
     loading,
-    isAdmin,
+    isAuthorized,
     logout,
   } = useAdminAuth();
 
   const pageTitle = getPageTitle(pathname);
 
   useEffect(() => {
-    if (!loading && (!user || !isAdmin)) {
+    if (!loading && (!user || !isAuthorized)) {
       router.replace("/login");
     }
-  }, [loading, user, isAdmin, router]);
+  }, [loading, user, isAuthorized, router]);
 
   const handleLogout = async () => {
     await logout();
     router.replace("/login");
   };
 
-  if (loading || !user || !isAdmin) {
+  if (loading || !user || !isAuthorized) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#F7F5EF]">
         <div className="flex items-center gap-3 text-[#123C32]">
           <LoaderCircle className="h-6 w-6 animate-spin" />
-
           <span className="text-sm">
-            Verifying administrator access...
+            Verifying dashboard access...
           </span>
         </div>
       </main>
@@ -88,9 +92,10 @@ export default function AdminLayout({
   return (
     <div className="min-h-screen bg-[#F7F5EF]">
       <AdminSidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-      />
+  isOpen={sidebarOpen}
+  onClose={() => setSidebarOpen(false)}
+  role={user.role}
+/>
 
       <div className="min-h-screen lg:pl-72">
         <AdminHeader

@@ -18,6 +18,12 @@ interface AdminHeaderProps {
   onLogout: () => void;
 }
 
+const roleLabels: Record<AuthUser["role"], string> = {
+  admin: "Administrator",
+  staff: "Staff Member",
+  agent: "Property Agent",
+};
+
 export default function AdminHeader({
   title,
   onMenuClick,
@@ -42,7 +48,7 @@ export default function AdminHeader({
               href="/admin"
               className="transition hover:text-[#123C32]"
             >
-              Admin
+              Dashboard
             </Link>
 
             <ChevronRight className="h-3 w-3" />
@@ -63,7 +69,7 @@ export default function AdminHeader({
           <ShieldCheck className="h-4 w-4 text-[#123C32]" />
 
           <span className="text-xs font-medium text-[#123C32]">
-            Administrator
+            {roleLabels[user.role]}
           </span>
         </div>
 

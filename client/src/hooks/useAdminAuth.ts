@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -16,6 +17,9 @@ interface UseAdminAuthReturn {
   user: AuthUser | null;
   loading: boolean;
   isAdmin: boolean;
+  isStaff: boolean;
+  isAgent: boolean;
+  isAuthorized: boolean;
   error: string;
   logout: () => Promise<void>;
 }
@@ -28,7 +32,7 @@ export default function useAdminAuth(): UseAdminAuthReturn {
   useEffect(() => {
     let isActive = true;
 
-    const verifyAdminSession = async () => {
+    const verifyDashboardSession = async () => {
       try {
         restoreAuthSession();
 
@@ -42,9 +46,15 @@ export default function useAdminAuth(): UseAdminAuthReturn {
           return;
         }
 
-        if (currentUser.role !== "admin") {
+        if (!currentUser.isActive) {
           clearAuthSession();
-          setError("You do not have permission to access the admin dashboard.");
+          setError("Your account is inactive. Please contact the administrator.");
+          return;
+        }
+
+        if (!["admin", "staff", "agent"].includes(currentUser.role)) {
+          clearAuthSession();
+          setError("You are not authorized to access this dashboard.");
           return;
         }
 
@@ -63,7 +73,7 @@ export default function useAdminAuth(): UseAdminAuthReturn {
       }
     };
 
-    void verifyAdminSession();
+    void verifyDashboardSession();
 
     return () => {
       isActive = false;
@@ -78,10 +88,17 @@ export default function useAdminAuth(): UseAdminAuthReturn {
     }
   }, []);
 
+  const isAdmin = user?.role === "admin";
+  const isStaff = user?.role === "staff";
+  const isAgent = user?.role === "agent";
+
   return {
     user,
     loading,
-    isAdmin: user?.role === "admin",
+    isAdmin,
+    isStaff,
+    isAgent,
+    isAuthorized: isAdmin || isStaff || isAgent,
     error,
     logout,
   };

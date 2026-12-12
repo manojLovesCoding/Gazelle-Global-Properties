@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building2,
@@ -15,8 +16,8 @@ import {
 } from "lucide-react";
 
 import { getDashboardStats } from "@/services/dashboard.service";
-
 import type { DashboardStats } from "@/services/dashboard.service";
+import useAdminAuth from "@/hooks/useAdminAuth";
 
 const initialStats: DashboardStats = {
   totalProperties: 0,
@@ -62,60 +63,70 @@ const quickActions = [
     description: "Create, update and manage property listings.",
     href: "/admin/properties",
     icon: Building2,
+    adminOnly: false,
   },
   {
     title: "Manage Enquiries",
     description: "Review customer enquiries and assign agents.",
     href: "/admin/enquiries",
     icon: MessageSquare,
+    adminOnly: false,
   },
   {
     title: "Manage Team",
     description: "Manage staff members and property agents.",
     href: "/admin/users",
     icon: Users,
+    adminOnly: true,
   },
 ];
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<DashboardStats>(initialStats);
+  const { user, loading: authLoading } = useAdminAuth();
 
+  const [stats, setStats] = useState<DashboardStats>(initialStats);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const loadDashboardStats = async (showLoading = true) => {
-    try {
-      if (showLoading) {
-        setLoading(true);
-      }
+  const isAdmin = user?.role === "admin";
 
+  const loadDashboardStats = useCallback(async () => {
+    if (!user) return;
+
+    try {
+      setLoading(true);
       setError("");
 
-      const dashboardStats = await getDashboardStats();
+      const dashboardStats = await getDashboardStats(isAdmin);
 
       setStats(dashboardStats);
     } catch {
-      setError("Unable to load dashboard statistics. Please try again.");
+      setError(
+        "Unable to load dashboard statistics. Please try again.",
+      );
     } finally {
-      if (showLoading) {
-        setLoading(false);
-      }
+      setLoading(false);
     }
-  };
+  }, [user, isAdmin]);
 
   useEffect(() => {
+    if (authLoading || !user) return;
+
     let active = true;
 
     const fetchStats = async () => {
       try {
-        const dashboardStats = await getDashboardStats();
+        const dashboardStats = await getDashboardStats(isAdmin);
 
         if (active) {
           setStats(dashboardStats);
+          setError("");
         }
       } catch {
         if (active) {
-          setError("Unable to load dashboard statistics. Please try again.");
+          setError(
+            "Unable to load dashboard statistics. Please try again.",
+          );
         }
       } finally {
         if (active) {
@@ -129,7 +140,15 @@ export default function AdminDashboardPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [authLoading, user, isAdmin]);
+
+  const visibleStatCards = statCards.filter(
+    (card) => card.key !== "teamMembers" || isAdmin,
+  );
+
+  const visibleQuickActions = quickActions.filter(
+    (action) => !action.adminOnly || isAdmin,
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 md:px-8">
@@ -187,13 +206,15 @@ export default function AdminDashboardPage() {
             disabled={loading}
             className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#123C32] disabled:opacity-50"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+            />
             Refresh
           </button>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {statCards.map((card) => {
+          {visibleStatCards.map((card) => {
             const Icon = card.icon;
 
             return (
@@ -210,7 +231,9 @@ export default function AdminDashboardPage() {
                   <ArrowUpRight className="h-4 w-4 text-gray-300 transition group-hover:text-[#C6A15B]" />
                 </div>
 
-                <p className="text-sm text-gray-500">{card.title}</p>
+                <p className="text-sm text-gray-500">
+                  {card.title}
+                </p>
 
                 <div className="my-2 flex min-h-9 items-center">
                   {loading ? (
@@ -222,7 +245,9 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-400">{card.description}</p>
+                <p className="text-xs text-gray-400">
+                  {card.description}
+                </p>
               </Link>
             );
           })}
@@ -235,7 +260,7 @@ export default function AdminDashboardPage() {
         </h3>
 
         <div className="grid gap-4 md:grid-cols-3">
-          {quickActions.map((action) => {
+          {visibleQuickActions.map((action) => {
             const Icon = action.icon;
 
             return (
@@ -272,8 +297,8 @@ export default function AdminDashboardPage() {
         </h3>
 
         <p className="text-sm leading-6 text-gray-500">
-          Your Property. Our Commitment. Manage every property, customer enquiry
-          and team operation with transparency and professionalism.
+          Your Property. Our Commitment. Manage every property, customer
+          enquiry and team operation with transparency and professionalism.
         </p>
       </section>
     </div>

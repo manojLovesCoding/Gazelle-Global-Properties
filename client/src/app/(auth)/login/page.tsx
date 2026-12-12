@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -15,6 +16,12 @@ import {
 import { isAxiosError } from "axios";
 
 import { clearAuthSession, loginUser } from "@/services/auth.service";
+
+const roleLabels = {
+  admin: "Administrator",
+  staff: "Staff Member",
+  agent: "Property Agent",
+} as const;
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -37,11 +44,15 @@ export default function AdminLoginPage() {
         password,
       });
 
-      if (user.role !== "admin") {
+      if (!["admin", "staff", "agent"].includes(user.role)) {
         clearAuthSession();
-        setError(
-          "Access denied. This login portal is restricted to administrators.",
-        );
+        setError("Access denied. You are not authorized to access this portal.");
+        return;
+      }
+
+      if (!user.isActive) {
+        clearAuthSession();
+        setError("Your account is inactive. Please contact the administrator.");
         return;
       }
 
@@ -64,7 +75,6 @@ export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#F7F5EF] px-5 py-12">
       <div className="w-full max-w-md">
-        {/* Brand */}
         <div className="mb-8 text-center">
           <Link
             href="/"
@@ -81,10 +91,11 @@ export default function AdminLoginPage() {
             Global Properties
           </p>
 
-          <p className="mt-5 text-sm text-gray-600">Administrator Portal</p>
+          <p className="mt-5 text-sm text-gray-600">
+            Team Portal
+          </p>
         </div>
 
-        {/* Login Card */}
         <div className="rounded-2xl border border-[#123C32]/10 bg-white p-7 shadow-sm sm:p-9">
           <div className="mb-7">
             <h2 className="text-2xl font-semibold text-[#123C32]">
@@ -92,7 +103,7 @@ export default function AdminLoginPage() {
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-500">
-              Sign in to access your administration workspace.
+              Sign in to access your Gazelle workspace.
             </p>
           </div>
 
@@ -107,7 +118,6 @@ export default function AdminLoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email */}
             <div>
               <label
                 htmlFor="email"
@@ -133,7 +143,6 @@ export default function AdminLoginPage() {
               </div>
             </div>
 
-            {/* Password */}
             <div>
               <label
                 htmlFor="password"
@@ -171,25 +180,34 @@ export default function AdminLoginPage() {
               </div>
             </div>
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={loading}
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loading && <LoaderCircle className="h-5 w-5 animate-spin" />}
-
               {loading ? "Signing In..." : "Sign In"}
             </button>
           </form>
 
-          <p className="mt-7 text-center text-xs leading-5 text-gray-500">
-            Restricted access. Only authorized administrators can access this
-            portal.
-          </p>
+          <div className="mt-7 border-t border-gray-100 pt-5">
+            <p className="text-center text-xs leading-5 text-gray-500">
+              Secure access for authorized Gazelle team members.
+            </p>
+
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {Object.values(roleLabels).map((role) => (
+                <span
+                  key={role}
+                  className="rounded-full bg-[#E7EEE8] px-3 py-1 text-[11px] font-medium text-[#123C32]"
+                >
+                  {role}
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* Footer */}
         <p className="mt-7 text-center text-xs text-gray-500">
           Your Property. Our Commitment.
         </p>
