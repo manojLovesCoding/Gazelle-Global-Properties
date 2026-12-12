@@ -52,8 +52,7 @@ const statCards = [
 const quickActions = [
   {
     title: "Manage Properties",
-    description:
-      "View, create and update property listings.",
+    description: "View, create and update property listings.",
     href: "/staff/properties",
     icon: Building2,
   },
@@ -74,15 +73,11 @@ export default function StaffDashboardPage() {
   const [error, setError] = useState("");
 
   const loadDashboardStats = useCallback(async () => {
-    if (!user || user.role !== "staff") {
-      return;
-    }
-
     try {
       setLoading(true);
       setError("");
 
-      const dashboardStats = await getDashboardStats(false);
+      const dashboardStats = await getDashboardStats();
 
       setStats(dashboardStats);
     } catch {
@@ -92,24 +87,21 @@ export default function StaffDashboardPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
-    if (authLoading || !user || user.role !== "staff") {
-      return;
-    }
+    if (authLoading || !user || user.role !== "staff") return;
 
     let active = true;
 
     const fetchStats = async () => {
       try {
-        setLoading(true);
+        setError("");
 
-        const dashboardStats = await getDashboardStats(false);
+        const dashboardStats = await getDashboardStats();
 
         if (active) {
           setStats(dashboardStats);
-          setError("");
         }
       } catch {
         if (active) {

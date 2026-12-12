@@ -11,6 +11,7 @@ import enquiryRoutes from "./routes/enquiry.routes.js";
 import notFound from "./middleware/notFound.js";
 import errorHandler from "./middleware/errorHandler.js";
 import publicPropertyRoutes from "./routes/public-property.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
 
 const app = express();
 
@@ -50,6 +51,8 @@ app.use("/api/properties", propertyRoutes);
 app.use("/api/public/properties", publicPropertyRoutes);
 
 app.use("/api/public/enquiries", enquiryRoutes);
+
+app.use("/api/dashboard", dashboardRoutes);
 
 // Handle unknown routes
 app.use(notFound);

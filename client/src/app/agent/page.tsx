@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -52,15 +51,13 @@ const statCards = [
 const quickActions = [
   {
     title: "My Properties",
-    description:
-      "View and manage properties assigned to your account.",
+    description: "View and manage properties assigned to your account.",
     href: "/agent/properties",
     icon: Building2,
   },
   {
     title: "My Enquiries",
-    description:
-      "Review assigned customer enquiries and manage follow-ups.",
+    description: "Review assigned customer enquiries and manage follow-ups.",
     href: "/agent/enquiries",
     icon: MessageSquare,
   },
@@ -74,48 +71,37 @@ export default function AgentDashboardPage() {
   const [error, setError] = useState("");
 
   const loadDashboardStats = useCallback(async () => {
-    if (!user || user.role !== "agent") {
-      return;
-    }
-
     try {
       setLoading(true);
       setError("");
 
-      const dashboardStats = await getDashboardStats(false);
+      const dashboardStats = await getDashboardStats();
 
       setStats(dashboardStats);
     } catch {
-      setError(
-        "Unable to load dashboard statistics. Please try again.",
-      );
+      setError("Unable to load dashboard statistics. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, []);
 
   useEffect(() => {
-    if (authLoading || !user || user.role !== "agent") {
-      return;
-    }
+    if (authLoading || !user || user.role !== "agent") return;
 
     let active = true;
 
     const fetchStats = async () => {
       try {
-        setLoading(true);
+        setError("");
 
-        const dashboardStats = await getDashboardStats(false);
+        const dashboardStats = await getDashboardStats();
 
         if (active) {
           setStats(dashboardStats);
-          setError("");
         }
       } catch {
         if (active) {
-          setError(
-            "Unable to load dashboard statistics. Please try again.",
-          );
+          setError("Unable to load dashboard statistics. Please try again.");
         }
       } finally {
         if (active) {
@@ -188,9 +174,7 @@ export default function AgentDashboardPage() {
             disabled={loading}
             className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#123C32] disabled:opacity-50"
           >
-            <RefreshCw
-              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-            />
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
         </div>
@@ -213,9 +197,7 @@ export default function AgentDashboardPage() {
                   <ArrowUpRight className="h-4 w-4 text-gray-300 transition group-hover:text-[#C6A15B]" />
                 </div>
 
-                <p className="text-sm text-gray-500">
-                  {card.title}
-                </p>
+                <p className="text-sm text-gray-500">{card.title}</p>
 
                 <div className="my-2 flex min-h-9 items-center">
                   {loading ? (
@@ -227,9 +209,7 @@ export default function AgentDashboardPage() {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-400">
-                  {card.description}
-                </p>
+                <p className="text-xs text-gray-400">{card.description}</p>
               </Link>
             );
           })}
@@ -279,9 +259,9 @@ export default function AgentDashboardPage() {
         </h3>
 
         <p className="text-sm leading-6 text-gray-500">
-          Your Property. Our Commitment. Build lasting customer
-          relationships through transparent communication,
-          professional property guidance and consistent follow-up.
+          Your Property. Our Commitment. Build lasting customer relationships
+          through transparent communication, professional property guidance and
+          consistent follow-up.
         </p>
       </section>
     </div>

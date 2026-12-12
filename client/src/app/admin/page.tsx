@@ -91,23 +91,19 @@ export default function AdminDashboardPage() {
   const isAdmin = user?.role === "admin";
 
   const loadDashboardStats = useCallback(async () => {
-    if (!user) return;
-
     try {
       setLoading(true);
       setError("");
 
-      const dashboardStats = await getDashboardStats(isAdmin);
+      const dashboardStats = await getDashboardStats();
 
       setStats(dashboardStats);
     } catch {
-      setError(
-        "Unable to load dashboard statistics. Please try again.",
-      );
+      setError("Unable to load dashboard statistics. Please try again.");
     } finally {
       setLoading(false);
     }
-  }, [user, isAdmin]);
+  }, []);
 
   useEffect(() => {
     if (authLoading || !user) return;
@@ -116,17 +112,16 @@ export default function AdminDashboardPage() {
 
     const fetchStats = async () => {
       try {
-        const dashboardStats = await getDashboardStats(isAdmin);
+        setError("");
+
+        const dashboardStats = await getDashboardStats();
 
         if (active) {
           setStats(dashboardStats);
-          setError("");
         }
       } catch {
         if (active) {
-          setError(
-            "Unable to load dashboard statistics. Please try again.",
-          );
+          setError("Unable to load dashboard statistics. Please try again.");
         }
       } finally {
         if (active) {
@@ -140,7 +135,7 @@ export default function AdminDashboardPage() {
     return () => {
       active = false;
     };
-  }, [authLoading, user, isAdmin]);
+  }, [authLoading, user]);
 
   const visibleStatCards = statCards.filter(
     (card) => card.key !== "teamMembers" || isAdmin,
@@ -186,7 +181,8 @@ export default function AdminDashboardPage() {
           <button
             type="button"
             onClick={() => void loadDashboardStats()}
-            className="inline-flex items-center gap-2 text-sm font-medium text-red-700"
+            disabled={loading}
+            className="inline-flex items-center gap-2 text-sm font-medium text-red-700 disabled:opacity-50"
           >
             <RefreshCw className="h-4 w-4" />
             Retry
@@ -206,9 +202,7 @@ export default function AdminDashboardPage() {
             disabled={loading}
             className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#123C32] disabled:opacity-50"
           >
-            <RefreshCw
-              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-            />
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
         </div>
@@ -231,9 +225,7 @@ export default function AdminDashboardPage() {
                   <ArrowUpRight className="h-4 w-4 text-gray-300 transition group-hover:text-[#C6A15B]" />
                 </div>
 
-                <p className="text-sm text-gray-500">
-                  {card.title}
-                </p>
+                <p className="text-sm text-gray-500">{card.title}</p>
 
                 <div className="my-2 flex min-h-9 items-center">
                   {loading ? (
@@ -245,9 +237,7 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                <p className="text-xs text-gray-400">
-                  {card.description}
-                </p>
+                <p className="text-xs text-gray-400">{card.description}</p>
               </Link>
             );
           })}
@@ -297,8 +287,8 @@ export default function AdminDashboardPage() {
         </h3>
 
         <p className="text-sm leading-6 text-gray-500">
-          Your Property. Our Commitment. Manage every property, customer
-          enquiry and team operation with transparency and professionalism.
+          Your Property. Our Commitment. Manage every property, customer enquiry
+          and team operation with transparency and professionalism.
         </p>
       </section>
     </div>
