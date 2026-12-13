@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 
 import PropertyCard from "@/components/properties/PropertyCard";
+import { usePublicSettings } from "@/components/layout/PublicSettingsProvider";
 import { getPublicProperties } from "@/services/property.service";
 
 import type {
@@ -86,6 +88,24 @@ const parseOptionalNumber = (value: string): number | undefined => {
 };
 
 export default function PropertiesPage() {
+  const { settings } = usePublicSettings();
+
+  const companyName =
+    settings?.companyProfile.companyName?.trim() ||
+    "Gazelle Global Properties";
+
+  const companyDescription =
+    settings?.companyProfile.description?.trim() ||
+    `Explore carefully presented residential and commercial properties with ${companyName}.`;
+
+  const city =
+    settings?.businessContact.city?.trim() || "Bengaluru";
+
+  const state =
+    settings?.businessContact.state?.trim() || "Karnataka";
+
+  const locationLabel = [city, state].filter(Boolean).join(", ");
+
   const [form, setForm] = useState<FilterForm>(initialForm);
 
   const [filters, setFilters] = useState<PublicPropertyFilters>({
@@ -127,7 +147,7 @@ export default function PropertiesPage() {
       }
     };
 
-    fetchProperties();
+    void fetchProperties();
 
     return () => {
       isActive = false;
@@ -205,14 +225,17 @@ export default function PropertiesPage() {
   };
 
   const clearFilters = () => {
-    setForm(initialForm);
+    setForm({
+      ...initialForm,
+      city,
+    });
 
     setFilters({
       page: 1,
       limit: 12,
       sortBy: "createdAt",
       sortOrder: "desc",
-      city: "Bengaluru",
+      city,
     });
   };
 
@@ -244,8 +267,11 @@ export default function PropertiesPage() {
           </h1>
 
           <p className="mt-5 max-w-2xl text-sm leading-7 text-white/75 md:text-base">
-            Explore carefully presented residential and commercial properties
-            across Bengaluru with Gazelle Global Properties.
+            {companyDescription}
+          </p>
+
+          <p className="mt-3 text-sm text-white/60">
+            Explore properties in {locationLabel}.
           </p>
         </div>
       </section>
@@ -335,7 +361,7 @@ export default function PropertiesPage() {
                     <option value="">All Categories</option>
                     <option value="residential">Residential</option>
                     <option value="commercial">Commercial</option>
-                    <option value="plot">Plots & Land</option>
+                    <option value="plot">Plots &amp; Land</option>
                   </select>
                 </div>
 

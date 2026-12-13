@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { Toaster } from "sonner";
 
+import { PublicSettingsProvider } from "@/components/layout/PublicSettingsProvider";
+
 import "./globals.css";
 
 const inter = Inter({
@@ -36,7 +38,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} antialiased`}>
-        {children}
+        <PublicSettingsProvider>
+          {children}
+        </PublicSettingsProvider>
 
         <Toaster
           position="top-right"

@@ -1,3 +1,7 @@
+
+"use client";
+
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -8,6 +12,8 @@ import {
   MapPin,
   ShieldCheck,
 } from "lucide-react";
+
+import { usePublicSettings } from "@/components/layout/PublicSettingsProvider";
 
 const services = [
   {
@@ -36,18 +42,72 @@ const services = [
 ];
 
 export default function Home() {
+  const { settings } = usePublicSettings();
+
+  const companyName =
+    settings?.companyProfile.companyName || "Gazelle Global Properties";
+
+  const tagline =
+    settings?.companyProfile.tagline || "Your Property. Our Commitment.";
+
+  const description =
+    settings?.companyProfile.description ||
+    "Discover exceptional properties, make confident investments and experience real estate solutions built around trust, transparency and excellence.";
+
+  const logo = settings?.companyProfile.logo || "";
+
+  const city = settings?.businessContact.city || "Bengaluru";
+  const state = settings?.businessContact.state || "Karnataka";
+
+  const socialMedia = settings?.socialMedia;
+
+  const socialLinks = [
+    {
+      name: "Instagram",
+      url: socialMedia?.instagram,
+    },
+    {
+      name: "Facebook",
+      url: socialMedia?.facebook,
+    },
+    {
+      name: "LinkedIn",
+      url: socialMedia?.linkedin,
+    },
+    {
+      name: "YouTube",
+      url: socialMedia?.youtube,
+    },
+  ].filter(
+    (social): social is { name: string; url: string } =>
+      Boolean(social.url),
+  );
+
   return (
     <main className="min-h-screen bg-[#F7F5EF] text-[#252B27]">
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-[#E8E3D8] bg-[#F7F5EF]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
-          <Link href="/" className="group">
-            <p className="text-xl font-bold tracking-[0.12em] text-[#123C32]">
-              GAZELLE
-            </p>
-            <p className="text-[9px] font-medium tracking-[0.32em] text-[#C6A15B]">
-              GLOBAL PROPERTIES
-            </p>
+          <Link href="/" className="group flex items-center gap-3">
+            {logo ? (
+              <Image
+                src={logo}
+                alt={companyName}
+                width={48}
+                height={48}
+                unoptimized
+                className="h-12 w-12 object-contain"
+              />
+            ) : null}
+
+            <div>
+              <p className="text-xl font-bold tracking-[0.12em] text-[#123C32]">
+                {companyName}
+              </p>
+              <p className="mt-1 text-[9px] font-medium tracking-[0.2em] text-[#C6A15B]">
+                {tagline}
+              </p>
+            </div>
           </Link>
 
           <nav className="hidden items-center gap-9 text-sm font-medium text-[#454D47] lg:flex">
@@ -110,17 +170,13 @@ export default function Home() {
             </div>
 
             <h1 className="text-5xl font-semibold leading-[1.12] tracking-tight text-[#F7F5EF] sm:text-6xl lg:text-7xl">
-              Your Property.
-              <br />
               <span className="font-serif italic text-[#D6B878]">
-                Our Commitment.
+                {tagline}
               </span>
             </h1>
 
             <p className="mt-8 max-w-xl text-base leading-8 text-[#E4EAE5] sm:text-lg">
-              Discover exceptional properties, make confident investments and
-              experience real estate solutions built around trust, transparency
-              and excellence.
+              {description}
             </p>
 
             <div className="mt-10 flex flex-wrap gap-4">
@@ -171,7 +227,7 @@ export default function Home() {
               <div className="mt-8 border-t border-[#E5E0D5] pt-6">
                 <div className="flex items-center gap-3 text-sm text-[#123C32]">
                   <MapPin size={19} className="text-[#C6A15B]" />
-                  Bengaluru, Karnataka
+                  {city}, {state}
                 </div>
 
                 <Link
@@ -295,20 +351,32 @@ export default function Home() {
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 md:flex-row md:items-center">
           <div>
             <p className="text-lg font-bold tracking-[0.12em] text-white">
-              GAZELLE
+              {companyName}
             </p>
-            <p className="mt-1 text-[9px] tracking-[0.32em] text-[#D6B878]">
-              GLOBAL PROPERTIES
+
+            <p className="mt-1 text-xs text-[#D6B878]">
+              {tagline}
             </p>
           </div>
 
-          <p className="text-xs text-[#B9C9BF]">
-            Your Property. Our Commitment.
-          </p>
+          {socialLinks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-5">
+              {socialLinks.map((social) => (
+                <a
+                  key={social.name}
+                  href={social.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs text-[#B9C9BF] transition hover:text-[#D6B878]"
+                >
+                  {social.name}
+                </a>
+              ))}
+            </div>
+          )}
 
           <p className="text-xs text-[#B9C9BF]">
-            © {new Date().getFullYear()} Gazelle Global Properties. All rights
-            reserved.
+            © {new Date().getFullYear()} {companyName}. All rights reserved.
           </p>
         </div>
       </footer>
