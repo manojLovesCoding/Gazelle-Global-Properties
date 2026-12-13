@@ -1,0 +1,442 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Real Estate Lead Management Workflow</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6fa;
+    color: #263247;
+    line-height: 1.6;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+.header {
+    background: #172b4d;
+    color: white;
+    padding: 40px 30px;
+    border-radius: 12px;
+    margin-bottom: 30px;
+}
+
+.header h1 {
+    font-size: 30px;
+    margin-bottom: 10px;
+}
+
+.header p {
+    color: #d4deed;
+    font-size: 15px;
+}
+
+.section-title {
+    font-size: 22px;
+    margin: 30px 0 20px;
+    color: #172b4d;
+}
+
+.workflow {
+    position: relative;
+    padding-left: 45px;
+}
+
+.workflow::before {
+    content: "";
+    position: absolute;
+    left: 17px;
+    top: 25px;
+    bottom: 30px;
+    width: 3px;
+    background: #d6deea;
+}
+
+.step {
+    position: relative;
+    background: white;
+    padding: 25px;
+    margin-bottom: 22px;
+    border-radius: 10px;
+    border: 1px solid #e5eaf1;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+}
+
+.step::before {
+    content: "";
+    position: absolute;
+    left: -39px;
+    top: 27px;
+    width: 18px;
+    height: 18px;
+    background: #2563eb;
+    border: 4px solid #dce8ff;
+    border-radius: 50%;
+}
+
+.step h3 {
+    font-size: 19px;
+    margin-bottom: 8px;
+    color: #172b4d;
+}
+
+.step p {
+    color: #64748b;
+    font-size: 14px;
+    margin-bottom: 12px;
+}
+
+.step-number {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: bold;
+    color: #2563eb;
+    background: #eff6ff;
+    padding: 5px 10px;
+    border-radius: 20px;
+    margin-bottom: 10px;
+}
+
+.role {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.customer {
+    background: #f3e8ff;
+    color: #7e22ce;
+}
+
+.staff {
+    background: #e0f2fe;
+    color: #0369a1;
+}
+
+.admin {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.agent {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.admin-staff {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.details {
+    background: #f8fafc;
+    padding: 12px 16px;
+    border-radius: 7px;
+    margin-top: 12px;
+}
+
+.details strong {
+    font-size: 13px;
+    color: #334155;
+}
+
+.details ul {
+    padding-left: 20px;
+    margin-top: 5px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.status-section {
+    background: white;
+    border-radius: 10px;
+    padding: 25px;
+    margin-top: 35px;
+    border: 1px solid #e5eaf1;
+}
+
+.status-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.status {
+    padding: 8px 13px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.status.won {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.status.lost {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.footer {
+    text-align: center;
+    padding: 25px;
+    color: #94a3b8;
+    font-size: 13px;
+}
+
+@media(max-width: 600px) {
+    .container {
+        margin: 10px auto;
+        padding: 12px;
+    }
+
+    .header {
+        padding: 25px 20px;
+    }
+
+    .header h1 {
+        font-size: 23px;
+    }
+
+    .workflow {
+        padding-left: 35px;
+    }
+
+    .workflow::before {
+        left: 12px;
+    }
+
+    .step::before {
+        left: -32px;
+        width: 16px;
+        height: 16px;
+    }
+
+    .step {
+        padding: 18px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header class="header">
+        <h1>Real Estate Lead Management Workflow</h1>
+        <p>
+            Complete process for managing customer inquiries,
+            assigning leads, handling property visits, and closing deals.
+        </p>
+    </header>
+
+    <h2 class="section-title">Lead Management Process</h2>
+
+    <div class="workflow">
+
+        <!-- STEP 1 -->
+        <div class="step">
+            <span class="step-number">STEP 01</span>
+            <h3>Customer Submits an Inquiry</h3>
+            <span class="role customer">Customer</span>
+            <p>
+                A potential buyer or tenant visits the website and submits
+                an inquiry about a property through the contact or inquiry form.
+            </p>
+            <div class="details">
+                <strong>Information collected:</strong>
+                <ul>
+                    <li>Customer name</li>
+                    <li>Phone number and email</li>
+                    <li>Interested property</li>
+                    <li>Budget and requirements</li>
+                    <li>Customer message</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- STEP 2 -->
+        <div class="step">
+            <span class="step-number">STEP 02</span>
+            <h3>Staff Receives the Inquiry</h3>
+            <span class="role staff">Staff</span>
+            <p>
+                Staff receives the new inquiry in the admin panel,
+                reviews the customer information, and verifies the details.
+                If an inquiry comes through another channel, staff can
+                manually create a lead in the CRM.
+            </p>
+            <div class="details">
+                <strong>Staff responsibilities:</strong>
+                <ul>
+                    <li>Review incoming inquiries</li>
+                    <li>Verify customer contact information</li>
+                    <li>Check for duplicate leads</li>
+                    <li>Enter missing customer details</li>
+                    <li>Prepare the lead for assignment</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- STEP 3 -->
+        <div class="step">
+            <span class="step-number">STEP 03</span>
+            <h3>Lead Assignment</h3>
+            <span class="role admin-staff">Admin / Staff</span>
+            <p>
+                Admin or authorized staff assigns the lead to an available
+                agent based on location, property type, workload, or expertise.
+            </p>
+            <div class="details">
+                <strong>Responsibilities:</strong>
+                <ul>
+                    <li>Review available agents</li>
+                    <li>Assign the lead to an agent</li>
+                    <li>Record assignment date and time</li>
+                    <li>Notify the assigned agent</li>
+                    <li>Track unassigned leads</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- STEP 4 -->
+        <div class="step">
+            <span class="step-number">STEP 04</span>
+            <h3>Agent Contacts the Customer</h3>
+            <span class="role agent">Agent</span>
+            <p>
+                The assigned agent contacts the customer, understands their
+                requirements, answers questions, and updates the lead status.
+            </p>
+            <div class="details">
+                <strong>Agent responsibilities:</strong>
+                <ul>
+                    <li>Call or message the customer</li>
+                    <li>Understand budget and preferences</li>
+                    <li>Discuss property details</li>
+                    <li>Add call notes and customer feedback</li>
+                    <li>Schedule follow-up reminders</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- STEP 5 -->
+        <div class="step">
+            <span class="step-number">STEP 05</span>
+            <h3>Schedule Property Visit</h3>
+            <span class="role agent">Agent</span>
+            <p>
+                If the customer is interested, the agent schedules a
+                property site visit and coordinates with the customer
+                and property owner.
+            </p>
+            <div class="details">
+                <strong>Agent responsibilities:</strong>
+                <ul>
+                    <li>Select property for the visit</li>
+                    <li>Confirm visit date and time</li>
+                    <li>Coordinate with the property owner</li>
+                    <li>Record visit details</li>
+                    <li>Update customer feedback after the visit</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- STEP 6 -->
+        <div class="step">
+            <span class="step-number">STEP 06</span>
+            <h3>Deal Negotiation</h3>
+            <span class="role agent">Agent</span>
+            <p>
+                After the property visit, the agent communicates with the
+                customer regarding pricing, terms, and conditions.
+                The deal progresses through negotiation.
+            </p>
+            <div class="details">
+                <strong>Agent responsibilities:</strong>
+                <ul>
+                    <li>Discuss property pricing</li>
+                    <li>Handle customer objections</li>
+                    <li>Coordinate price negotiations</li>
+                    <li>Record negotiation updates</li>
+                    <li>Follow up until the final decision</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- STEP 7 -->
+        <div class="step">
+            <span class="step-number">STEP 07</span>
+            <h3>Deal Closed - Won or Lost</h3>
+            <span class="role agent">Agent</span>
+            <span class="role admin">Admin Review</span>
+            <p>
+                Once the customer makes a final decision, the agent updates
+                the lead as Won or Lost. Admin can review the deal,
+                transaction details, and agent performance.
+            </p>
+            <div class="details">
+                <strong>Responsibilities:</strong>
+                <ul>
+                    <li>Update final lead status</li>
+                    <li>Record final deal amount</li>
+                    <li>Record closing date</li>
+                    <li>Document reason if the deal is lost</li>
+                    <li>Update commission details, if applicable</li>
+                    <li>Admin reviews the completed transaction</li>
+                </ul>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- LEAD STATUS -->
+    <div class="status-section">
+        <h2>Lead Status Lifecycle</h2>
+        <p>
+            These statuses help track the progress of every customer
+            inquiry throughout the sales process.
+        </p>
+
+        <div class="status-list">
+            <span class="status">New</span>
+            <span class="status">Assigned</span>
+            <span class="status">Contacted</span>
+            <span class="status">Interested</span>
+            <span class="status">Site Visit Scheduled</span>
+            <span class="status">Site Visit Completed</span>
+            <span class="status">Negotiation</span>
+            <span class="status">Follow-up</span>
+            <span class="status won">Won</span>
+            <span class="status lost">Lost</span>
+        </div>
+    </div>
+
+    <footer class="footer">
+        Real Estate Management System | Lead Management Documentation
+    </footer>
+
+</div>
+
+</body>
+</html>
