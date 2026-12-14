@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -6,40 +5,16 @@ import Link from "next/link";
 import {
   ArrowRight,
   ArrowUpRight,
-  Building2,
   CheckCircle2,
-  KeyRound,
   MapPin,
   ShieldCheck,
 } from "lucide-react";
 
 import { usePublicSettings } from "@/components/layout/PublicSettingsProvider";
-
-const services = [
-  {
-    icon: Building2,
-    title: "Buy & Sell",
-    description:
-      "Discover the right property or achieve the best value when selling.",
-  },
-  {
-    icon: KeyRound,
-    title: "Lease & Rent",
-    description:
-      "Find exceptional residential and commercial rental opportunities.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Property Management",
-    description: "Professional property management with transparency and care.",
-  },
-  {
-    icon: CheckCircle2,
-    title: "Legal Verification",
-    description:
-      "Documentation assistance and verification through our advocate panel.",
-  },
-];
+import MobileNavigation from "@/components/layout/MobileNavigation";
+import FeaturedProperties from "@/components/properties/FeaturedProperties";
+import PropertyServices from "@/components/properties/PropertyServices";
+import PropertyTrust from "@/components/properties/PropertyTrust";
 
 export default function Home() {
   const { settings } = usePublicSettings();
@@ -78,9 +53,8 @@ export default function Home() {
       name: "YouTube",
       url: socialMedia?.youtube,
     },
-  ].filter(
-    (social): social is { name: string; url: string } =>
-      Boolean(social.url),
+  ].filter((social): social is { name: string; url: string } =>
+    Boolean(social.url),
   );
 
   return (
@@ -110,6 +84,7 @@ export default function Home() {
             </div>
           </Link>
 
+          {/* Desktop Navigation */}
           <nav className="hidden items-center gap-9 text-sm font-medium text-[#454D47] lg:flex">
             <Link href="/" className="text-[#123C32]">
               Home
@@ -131,6 +106,7 @@ export default function Home() {
             </Link>
           </nav>
 
+          {/* Desktop Contact CTA */}
           <Link
             href="/contact"
             className="hidden items-center gap-2 rounded-sm bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1D5B49] md:flex"
@@ -139,12 +115,8 @@ export default function Home() {
             <ArrowUpRight size={16} />
           </Link>
 
-          <Link
-            href="/contact"
-            className="rounded-sm bg-[#123C32] px-4 py-2.5 text-sm font-semibold text-white md:hidden"
-          >
-            Contact
-          </Link>
+          {/* Mobile Navigation */}
+          <MobileNavigation />
         </div>
       </header>
 
@@ -243,49 +215,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Services */}
-      <section className="mx-auto max-w-7xl px-6 py-24 lg:px-10">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#B18B48]">
-            What We Do
-          </p>
+      {/* Featured Properties */}
+      <FeaturedProperties />
 
-          <h2 className="mt-4 font-serif text-4xl leading-tight text-[#123C32] sm:text-5xl">
-            Complete Real Estate Solutions.
-          </h2>
+      {/* Complete Real Estate Services */}
+      <PropertyServices />
 
-          <p className="mt-5 leading-8 text-[#68716B]">
-            Every property journey deserves expertise, clarity and personal
-            attention. We bring all your real estate requirements together under
-            one roof.
-          </p>
-        </div>
-
-        <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {services.map((service) => {
-            const Icon = service.icon;
-
-            return (
-              <div
-                key={service.title}
-                className="group border border-[#E8E3D8] bg-white p-7 transition duration-300 hover:-translate-y-1 hover:border-[#C6A15B] hover:shadow-xl"
-              >
-                <div className="flex size-12 items-center justify-center bg-[#E7EEE8] text-[#123C32] transition group-hover:bg-[#123C32] group-hover:text-[#D6B878]">
-                  <Icon size={23} />
-                </div>
-
-                <h3 className="mt-7 text-lg font-semibold text-[#123C32]">
-                  {service.title}
-                </h3>
-
-                <p className="mt-3 text-sm leading-7 text-[#68716B]">
-                  {service.description}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      {/* Trust & Credibility */}
+      <PropertyTrust />
 
       {/* Brand statement */}
       <section className="bg-[#E7EEE8]">
@@ -354,9 +291,7 @@ export default function Home() {
               {companyName}
             </p>
 
-            <p className="mt-1 text-xs text-[#D6B878]">
-              {tagline}
-            </p>
+            <p className="mt-1 text-xs text-[#D6B878]">{tagline}</p>
           </div>
 
           {socialLinks.length > 0 && (

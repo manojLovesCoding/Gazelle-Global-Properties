@@ -1,7 +1,7 @@
-
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import {
   ArrowLeft,
@@ -52,6 +52,12 @@ const initialForm: FilterForm = {
   sortOrder: "desc",
 };
 
+const validCategories: PropertyCategory[] = [
+  "residential",
+  "commercial",
+  "plot",
+];
+
 const propertyTypes: {
   value: PropertyType;
   label: string;
@@ -87,34 +93,61 @@ const parseOptionalNumber = (value: string): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-export default function PropertiesPage() {
+function PropertiesPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const { settings } = usePublicSettings();
 
   const companyName =
-    settings?.companyProfile.companyName?.trim() ||
-    "Gazelle Global Properties";
+    settings?.companyProfile.companyName?.trim() || "Gazelle Global Properties";
 
   const companyDescription =
     settings?.companyProfile.description?.trim() ||
     `Explore carefully presented residential and commercial properties with ${companyName}.`;
 
-  const city =
-    settings?.businessContact.city?.trim() || "Bengaluru";
+  const city = settings?.businessContact.city?.trim() || "Bengaluru";
 
-  const state =
-    settings?.businessContact.state?.trim() || "Karnataka";
+  const state = settings?.businessContact.state?.trim() || "Karnataka";
 
   const locationLabel = [city, state].filter(Boolean).join(", ");
 
-  const [form, setForm] = useState<FilterForm>(initialForm);
+  const requestedCategory = searchParams.get("category");
+  const requestedCity = searchParams.get("city")?.trim() || "";
+  const requestedLocality = searchParams.get("locality")?.trim() || "";
 
-  const [filters, setFilters] = useState<PublicPropertyFilters>({
+  const initialCategory = validCategories.includes(
+    requestedCategory as PropertyCategory,
+  )
+    ? (requestedCategory as PropertyCategory)
+    : "";
+
+  const initialCity =
+    requestedCity.length >= 2 && requestedCity.length <= 100
+      ? requestedCity
+      : "Bengaluru";
+
+  const initialLocality =
+    requestedLocality.length >= 2 && requestedLocality.length <= 100
+      ? requestedLocality
+      : "";
+
+  const [form, setForm] = useState<FilterForm>(() => ({
+    ...initialForm,
+    city: initialCity,
+    locality: initialLocality,
+    category: initialCategory,
+  }));
+
+  const [filters, setFilters] = useState<PublicPropertyFilters>(() => ({
     page: 1,
     limit: 12,
     sortBy: "createdAt",
     sortOrder: "desc",
-    city: "Bengaluru",
-  });
+    city: initialCity,
+    ...(initialLocality ? { locality: initialLocality } : {}),
+    ...(initialCategory ? { category: initialCategory } : {}),
+  }));
 
   const [properties, setProperties] = useState<Property[]>([]);
   const [pagination, setPagination] = useState<PropertyPagination | null>(null);
@@ -237,6 +270,14 @@ export default function PropertiesPage() {
       sortOrder: "desc",
       city,
     });
+
+    if (
+      searchParams.has("category") ||
+      searchParams.has("city") ||
+      searchParams.has("locality")
+    ) {
+      router.replace("/properties", { scroll: false });
+    }
   };
 
   const changePage = (page: number) => {
@@ -638,5 +679,21 @@ export default function PropertiesPage() {
         </div>
       </section>
     </main>
+  );
+}
+
+function PropertiesPageFallback() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#F7F5EF]">
+      <LoaderCircle size={36} className="animate-spin text-[#C6A15B]" />
+    </main>
+  );
+}
+
+export default function PropertiesPage() {
+  return (
+    <Suspense fallback={<PropertiesPageFallback />}>
+      <PropertiesPageContent />
+    </Suspense>
   );
 }
