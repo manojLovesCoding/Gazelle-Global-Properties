@@ -1,4 +1,3 @@
-
 import type { RequestHandler } from "express";
 
 import Property from "../models/Property.js";
@@ -7,20 +6,14 @@ import ApiError from "../utils/ApiError.js";
 import { publicPropertyQuerySchema } from "../validations/public-property.validation.js";
 import { publicPropertySlugSchema } from "../validations/public-property-details.validation.js";
 
-export const getPublicProperties: RequestHandler = async (
-  req,
-  res,
-  next,
-) => {
+export const getPublicProperties: RequestHandler = async (req, res, next) => {
   try {
     const validation = publicPropertyQuerySchema.safeParse(req.query);
 
     if (!validation.success) {
       throw new ApiError(
         400,
-        validation.error.issues
-          .map((issue) => issue.message)
-          .join(" "),
+        validation.error.issues.map((issue) => issue.message).join(" "),
       );
     }
 
@@ -102,8 +95,11 @@ export const getPublicProperties: RequestHandler = async (
 
     const skip = (page - 1) * limit;
 
+    // Sort by the numeric price amount instead of the embedded price object.
+    const sortField = sortBy === "price" ? "price.amount" : "createdAt";
+
     const sort: Record<string, 1 | -1> = {
-      [sortBy]: sortOrder === "asc" ? 1 : -1,
+      [sortField]: sortOrder === "asc" ? 1 : -1,
     };
 
     const [properties, total] = await Promise.all([
@@ -174,9 +170,7 @@ export const getPublicPropertyBySlug: RequestHandler = async (
     if (!validation.success) {
       throw new ApiError(
         400,
-        validation.error.issues
-          .map((issue) => issue.message)
-          .join(" "),
+        validation.error.issues.map((issue) => issue.message).join(" "),
       );
     }
 

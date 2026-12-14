@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -104,10 +103,11 @@ export default function FeaturedProperties() {
           </div>
         ) : (
           <div className="grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
-            {properties.map((property) => (
+            {properties.map((property, index) => (
               <PropertyCard
                 key={property._id}
                 property={property}
+                priority={index === 0}
               />
             ))}
           </div>

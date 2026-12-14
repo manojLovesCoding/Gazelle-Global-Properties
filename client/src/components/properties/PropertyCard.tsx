@@ -7,6 +7,7 @@ import type { Property } from "@/types/property";
 
 interface PropertyCardProps {
   property: Property;
+  priority?: boolean;
 }
 
 const formatPrice = (amount: number, currency: string, frequency: string) => {
@@ -33,7 +34,10 @@ const formatLabel = (value: string) =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
 
-export default function PropertyCard({ property }: PropertyCardProps) {
+export default function PropertyCard({
+  property,
+  priority = false,
+}: PropertyCardProps) {
   const primaryImage =
     property.images.find((image) => image.isPrimary) ??
     [...property.images].sort((a, b) => a.order - b.order)[0];
@@ -48,21 +52,27 @@ export default function PropertyCard({ property }: PropertyCardProps) {
     <article className="group overflow-hidden rounded-xl border border-gray-200 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-xl">
       <Link
         href={`/properties/${property.slug}`}
-        className="block"
+        className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A15B]"
         aria-label={`View ${property.title}`}
       >
         <div className="relative h-60 overflow-hidden bg-[#E7EEE8]">
           {primaryImage ? (
             <Image
               src={primaryImage.url}
-              alt={primaryImage.alt || property.title}
+              alt={primaryImage.alt || `${property.title} property`}
               fill
+              priority={priority}
+              loading={priority ? undefined : "lazy"}
               unoptimized
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               className="object-cover transition duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-gray-500">
+            <div
+              className="flex h-full items-center justify-center text-sm text-gray-500"
+              role="img"
+              aria-label={`No image available for ${property.title}`}
+            >
               Property image unavailable
             </div>
           )}
@@ -79,14 +89,21 @@ export default function PropertyCard({ property }: PropertyCardProps) {
             )}
           </div>
 
-          <div className="absolute bottom-4 right-4 rounded-full bg-white p-2 text-[#123C32] shadow-md transition group-hover:bg-[#C6A15B]">
+          <div
+            className="absolute bottom-4 right-4 rounded-full bg-white p-2 text-[#123C32] shadow-md transition group-hover:bg-[#C6A15B]"
+            aria-hidden="true"
+          >
             <ArrowUpRight size={19} />
           </div>
         </div>
 
         <div className="p-5">
           <div className="mb-2 flex items-center gap-1.5 text-sm text-gray-500">
-            <MapPin size={15} className="shrink-0 text-[#C6A15B]" />
+            <MapPin
+              size={15}
+              className="shrink-0 text-[#C6A15B]"
+              aria-hidden="true"
+            />
             <span>
               {property.location.locality}, {property.location.city}
             </span>
@@ -119,21 +136,29 @@ export default function PropertyCard({ property }: PropertyCardProps) {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-gray-600">
             {property.bedrooms !== undefined && (
               <span className="flex items-center gap-1.5">
-                <BedDouble size={17} className="text-[#9A783E]" />
+                <BedDouble
+                  size={17}
+                  className="text-[#9A783E]"
+                  aria-hidden="true"
+                />
                 {property.bedrooms} Beds
               </span>
             )}
 
             {property.bathrooms !== undefined && (
               <span className="flex items-center gap-1.5">
-                <Bath size={17} className="text-[#9A783E]" />
+                <Bath size={17} className="text-[#9A783E]" aria-hidden="true" />
                 {property.bathrooms} Baths
               </span>
             )}
 
             {propertyArea !== undefined && (
               <span className="flex items-center gap-1.5">
-                <Maximize2 size={16} className="text-[#9A783E]" />
+                <Maximize2
+                  size={16}
+                  className="text-[#9A783E]"
+                  aria-hidden="true"
+                />
                 {propertyArea.toLocaleString("en-IN")} {property.area.unit}
               </span>
             )}

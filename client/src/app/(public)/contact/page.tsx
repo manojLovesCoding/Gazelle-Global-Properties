@@ -1,6 +1,8 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
@@ -28,6 +30,9 @@ const initialFormData: ContactFormData = {
   message: "",
 };
 
+const focusStyles =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2";
+
 export default function ContactPage() {
   const { settings, isLoading: settingsLoading } = usePublicSettings();
 
@@ -51,7 +56,12 @@ export default function ContactPage() {
         .join(", ")
     : "";
 
+  const phoneNumber = contact?.phone?.replace(/[^\d+]/g, "");
   const whatsappNumber = contact?.whatsapp?.replace(/\D/g, "");
+
+  const whatsappMessage = encodeURIComponent(
+    "Hello Gazelle Global Properties, I would like to know more about your real estate services. Please assist me.",
+  );
 
   const handleChange = (field: keyof ContactFormData, value: string) => {
     setFormData((previous) => ({
@@ -66,12 +76,33 @@ export default function ContactPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (isSubmitting) return;
+
+    const trimmedFormData: ContactFormData = {
+      customerName: formData.customerName.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      message: formData.message.trim(),
+    };
+
+    if (
+      trimmedFormData.customerName.length < 2 ||
+      trimmedFormData.email.length === 0 ||
+      trimmedFormData.phone.length < 7 ||
+      trimmedFormData.message.length < 10
+    ) {
+      setErrorMessage(
+        "Please check all fields and ensure they meet the required minimum lengths.",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     setErrorMessage("");
     setSuccessMessage("");
 
     try {
-      await createGeneralEnquiry(formData);
+      await createGeneralEnquiry(trimmedFormData);
 
       setSuccessMessage(
         "Thank you for contacting us. Our team has received your enquiry and will get in touch with you.",
@@ -132,8 +163,8 @@ export default function ContactPage() {
             <div className="mt-10 space-y-7">
               {contact?.phone && (
                 <a
-                  href={`tel:${contact.phone}`}
-                  className="group flex items-start gap-4"
+                  href={phoneNumber ? `tel:${phoneNumber}` : undefined}
+                  className={`group flex items-start gap-4 ${focusStyles}`}
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E7EEE8] text-[#123C32]">
                     <Phone size={20} />
@@ -153,7 +184,7 @@ export default function ContactPage() {
               {contact?.email && (
                 <a
                   href={`mailto:${contact.email}`}
-                  className="group flex items-start gap-4"
+                  className={`group flex items-start gap-4 ${focusStyles}`}
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E7EEE8] text-[#123C32]">
                     <Mail size={20} />
@@ -189,7 +220,7 @@ export default function ContactPage() {
                         href={contact.googleMapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-2 inline-flex items-center gap-2 text-sm font-semibold text-[#98743A] hover:text-[#123C32]"
+                        className={`mt-2 inline-flex items-center gap-2 text-sm font-semibold text-[#98743A] hover:text-[#123C32] ${focusStyles}`}
                       >
                         View on map
                         <ArrowRight size={14} />
@@ -201,10 +232,10 @@ export default function ContactPage() {
 
               {whatsappNumber && (
                 <a
-                  href={`https://wa.me/${whatsappNumber}`}
+                  href={`https://wa.me/${whatsappNumber}?text=${whatsappMessage}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-start gap-4"
+                  className={`group flex items-start gap-4 ${focusStyles}`}
                 >
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E7EEE8] text-[#123C32]">
                     <MessageCircle size={20} />
@@ -270,6 +301,7 @@ export default function ContactPage() {
             {successMessage && (
               <div
                 role="status"
+                aria-live="polite"
                 className="mt-7 flex gap-3 rounded-xl border border-[#B9D7C2] bg-[#EEF7F0] p-4 text-sm leading-6 text-[#245C36]"
               >
                 <CheckCircle2 size={20} className="mt-0.5 shrink-0" />
@@ -280,6 +312,7 @@ export default function ContactPage() {
             {errorMessage && (
               <div
                 role="alert"
+                aria-live="assertive"
                 className="mt-7 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700"
               >
                 {errorMessage}
@@ -395,7 +428,7 @@ export default function ContactPage() {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="inline-flex w-full items-center justify-center gap-3 rounded-lg bg-[#123C32] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-60"
+                className={`inline-flex w-full items-center justify-center gap-3 rounded-lg bg-[#123C32] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-60 ${focusStyles}`}
               >
                 {isSubmitting ? (
                   <>
@@ -411,8 +444,21 @@ export default function ContactPage() {
               </button>
 
               <p className="text-center text-xs leading-5 text-[#929991]">
-                By submitting this form, you agree to our applicable website
-                terms and privacy policy.
+                By submitting this form, you agree to our{" "}
+                <Link
+                  href="/terms-and-conditions"
+                  className={`font-medium text-[#98743A] underline underline-offset-2 hover:text-[#123C32] ${focusStyles}`}
+                >
+                  Terms and Conditions
+                </Link>{" "}
+                and acknowledge our{" "}
+                <Link
+                  href="/privacy-policy"
+                  className={`font-medium text-[#98743A] underline underline-offset-2 hover:text-[#123C32] ${focusStyles}`}
+                >
+                  Privacy Policy
+                </Link>
+                .
               </p>
             </form>
           </div>

@@ -1,12 +1,8 @@
-
 export type Currency = "INR" | "USD" | "GBP" | "EUR" | "AED";
 
 export type Language = "en";
 
-export type DateFormat =
-  | "DD/MM/YYYY"
-  | "MM/DD/YYYY"
-  | "YYYY-MM-DD";
+export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
 
 export interface CompanyProfile {
   companyName: string;

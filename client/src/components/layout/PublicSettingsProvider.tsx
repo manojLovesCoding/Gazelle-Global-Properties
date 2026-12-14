@@ -1,4 +1,3 @@
-
 "use client";
 
 import {
@@ -20,8 +19,9 @@ interface PublicSettingsContextValue {
   refreshSettings: () => Promise<void>;
 }
 
-const PublicSettingsContext =
-  createContext<PublicSettingsContextValue | undefined>(undefined);
+const PublicSettingsContext = createContext<
+  PublicSettingsContextValue | undefined
+>(undefined);
 
 export function PublicSettingsProvider({
   children,
@@ -42,8 +42,6 @@ export function PublicSettingsProvider({
       setSettings(response.data.settings);
     } catch {
       setError("Unable to load company information.");
-
-      setSettings(null);
     } finally {
       setIsLoading(false);
     }

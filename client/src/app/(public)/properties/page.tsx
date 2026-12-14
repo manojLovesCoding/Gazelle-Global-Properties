@@ -615,8 +615,12 @@ function PropertiesPageContent() {
               ) : properties.length > 0 ? (
                 <>
                   <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                    {properties.map((property) => (
-                      <PropertyCard key={property._id} property={property} />
+                    {properties.map((property, index) => (
+                      <PropertyCard
+                        key={property._id}
+                        property={property}
+                        priority={index === 0}
+                      />
                     ))}
                   </div>
 

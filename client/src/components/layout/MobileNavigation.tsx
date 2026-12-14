@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 
 const navigationLinks = [
@@ -13,6 +14,7 @@ const navigationLinks = [
 ];
 
 export default function MobileNavigation() {
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -31,8 +33,16 @@ export default function MobileNavigation() {
 
   const closeMenu = () => setIsOpen(false);
 
+  const isActive = (href: string) => {
+    if (href === "/") {
+      return pathname === "/";
+    }
+
+    return pathname === href || pathname.startsWith(`${href}/`);
+  };
+
   return (
-    <div className="relative md:hidden">
+    <div className="relative lg:hidden">
       <button
         type="button"
         onClick={() => setIsOpen((previous) => !previous)}
@@ -59,19 +69,28 @@ export default function MobileNavigation() {
       >
         <nav aria-label="Mobile navigation">
           <ul className="space-y-1">
-            {navigationLinks.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  onClick={closeMenu}
-                  tabIndex={isOpen ? 0 : -1}
-                  className="flex items-center justify-between rounded-sm px-4 py-3 text-sm font-medium text-[#252B27] transition-colors hover:bg-[#E7EEE8] hover:text-[#123C32] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
-                >
-                  {link.label}
-                  <ArrowUpRight size={15} className="text-[#C6A15B]" />
-                </Link>
-              </li>
-            ))}
+            {navigationLinks.map((link) => {
+              const active = isActive(link.href);
+
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    onClick={closeMenu}
+                    tabIndex={isOpen ? 0 : -1}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center justify-between rounded-sm px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B] ${
+                      active
+                        ? "bg-[#E7EEE8] text-[#123C32]"
+                        : "text-[#252B27] hover:bg-[#E7EEE8] hover:text-[#123C32]"
+                    }`}
+                  >
+                    {link.label}
+                    <ArrowUpRight size={15} className="text-[#C6A15B]" />
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="mt-4 border-t border-[#123C32]/10 pt-4">

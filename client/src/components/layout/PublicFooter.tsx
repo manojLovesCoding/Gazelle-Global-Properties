@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -38,13 +37,20 @@ export default function PublicFooter() {
 
   const currentYear = new Date().getFullYear();
 
+  const footerLinkClass =
+    "transition-colors hover:text-[#D6B878] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D6B878]";
+
   return (
     <footer className="bg-[#0B2922] text-[#D5E0D8]">
       <div className="mx-auto max-w-7xl px-6 py-16 lg:px-10">
         <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-4">
           {/* Company Information */}
           <div className="lg:col-span-2">
-            <Link href="/" className="inline-block">
+            <Link
+              href="/"
+              aria-label={`${companyName} home`}
+              className="inline-block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D6B878]"
+            >
               <p className="text-xl font-bold tracking-[0.12em] text-white">
                 {companyName}
               </p>
@@ -59,19 +65,23 @@ export default function PublicFooter() {
             </p>
 
             {socialLinks.length > 0 && (
-              <div className="mt-7 flex flex-wrap items-center gap-5">
-                {socialLinks.map((social) => (
-                  <a
-                    key={social.name}
-                    href={social.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-[#B9C9BF] transition hover:text-[#D6B878]"
-                  >
-                    {social.name}
-                  </a>
-                ))}
-              </div>
+              <nav aria-label="Social media" className="mt-7">
+                <ul className="flex flex-wrap items-center gap-5">
+                  {socialLinks.map((social) => (
+                    <li key={social.name}>
+                      <a
+                        href={social.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${companyName} on ${social.name} (opens in a new tab)`}
+                        className={`text-xs text-[#B9C9BF] ${footerLinkClass}`}
+                      >
+                        {social.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             )}
           </div>
 
@@ -83,39 +93,27 @@ export default function PublicFooter() {
 
             <ul className="mt-6 space-y-4 text-sm text-[#B9C9BF]">
               <li>
-                <Link href="/" className="transition hover:text-[#D6B878]">
+                <Link href="/" className={footerLinkClass}>
                   Home
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/properties"
-                  className="transition hover:text-[#D6B878]"
-                >
+                <Link href="/properties" className={footerLinkClass}>
                   Properties
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/about"
-                  className="transition hover:text-[#D6B878]"
-                >
+                <Link href="/about" className={footerLinkClass}>
                   About Us
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/services"
-                  className="transition hover:text-[#D6B878]"
-                >
+                <Link href="/services" className={footerLinkClass}>
                   Services
                 </Link>
               </li>
               <li>
-                <Link
-                  href="/contact"
-                  className="transition hover:text-[#D6B878]"
-                >
+                <Link href="/contact" className={footerLinkClass}>
                   Contact Us
                 </Link>
               </li>
@@ -136,7 +134,7 @@ export default function PublicFooter() {
                   </span>
                   <a
                     href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                    className="transition hover:text-white"
+                    className={footerLinkClass}
                   >
                     {phone}
                   </a>
@@ -150,7 +148,7 @@ export default function PublicFooter() {
                   </span>
                   <a
                     href={`mailto:${email}`}
-                    className="break-all transition hover:text-white"
+                    className={`break-all ${footerLinkClass}`}
                   >
                     {email}
                   </a>
@@ -158,18 +156,18 @@ export default function PublicFooter() {
               )}
 
               {(address || city || state) && (
-                <p>
+                <address className="not-italic">
                   <span className="mb-1 block text-xs text-[#D6B878]">
                     Office
                   </span>
                   {[address, city, state].filter(Boolean).join(", ")}
-                </p>
+                </address>
               )}
             </div>
 
             <Link
               href="/contact"
-              className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#D6B878] transition hover:text-white"
+              className={`mt-7 inline-flex items-center gap-2 text-sm font-semibold text-[#D6B878] hover:text-white ${footerLinkClass}`}
             >
               Contact Our Team
               <ArrowUpRight size={16} />
@@ -179,21 +177,21 @@ export default function PublicFooter() {
 
         {/* Legal Links and Copyright */}
         <div className="mt-14 flex flex-col justify-between gap-6 border-t border-white/10 pt-7 md:flex-row md:items-center">
-          <div className="flex flex-wrap gap-6 text-xs text-[#AEBDB3]">
-            <Link
-              href="/privacy-policy"
-              className="transition hover:text-[#D6B878]"
-            >
-              Privacy Policy
-            </Link>
+          <nav aria-label="Legal information">
+            <ul className="flex flex-wrap gap-6 text-xs text-[#AEBDB3]">
+              <li>
+                <Link href="/privacy-policy" className={footerLinkClass}>
+                  Privacy Policy
+                </Link>
+              </li>
 
-            <Link
-              href="/terms-and-conditions"
-              className="transition hover:text-[#D6B878]"
-            >
-              Terms & Conditions
-            </Link>
-          </div>
+              <li>
+                <Link href="/terms-and-conditions" className={footerLinkClass}>
+                  Terms & Conditions
+                </Link>
+              </li>
+            </ul>
+          </nav>
 
           <p className="text-xs text-[#AEBDB3]">
             © {currentYear} {companyName}. All rights reserved.

@@ -36,6 +36,9 @@ export default function PropertyDetailsClient({
   const companyWhatsApp =
     settings?.businessContact.whatsapp?.trim() || "";
 
+  const contactLinkClasses =
+    "font-medium text-[#123C32] transition hover:text-[#9A783E] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A15B] rounded-sm";
+
   return (
     <main className="min-h-screen bg-[#F7F5EF] px-6 py-12">
       <div className="mx-auto max-w-7xl space-y-8">
@@ -137,7 +140,7 @@ export default function PropertyDetailsClient({
               {companyPhone && (
                 <a
                   href={`tel:${companyPhone}`}
-                  className="font-medium text-[#123C32] transition hover:text-[#9A783E]"
+                  className={contactLinkClasses}
                 >
                   Call Us
                 </a>
@@ -146,7 +149,7 @@ export default function PropertyDetailsClient({
               {companyEmail && (
                 <a
                   href={`mailto:${companyEmail}`}
-                  className="font-medium text-[#123C32] transition hover:text-[#9A783E]"
+                  className={contactLinkClasses}
                 >
                   Email Us
                 </a>
@@ -157,7 +160,7 @@ export default function PropertyDetailsClient({
                   href={`https://wa.me/${companyWhatsApp.replace(/\D/g, "")}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-[#123C32] transition hover:text-[#9A783E]"
+                  className={contactLinkClasses}
                 >
                   WhatsApp
                 </a>
