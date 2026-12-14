@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -61,12 +62,19 @@ const formatStatus = (status: EnquiryStatus): string =>
 const formatPurpose = (purpose: EnquiryPurpose): string =>
   purpose.charAt(0).toUpperCase() + purpose.slice(1);
 
-const formatDate = (date: string): string =>
-  new Intl.DateTimeFormat("en-IN", {
+const formatDate = (date: string): string => {
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "—";
+  }
+
+  return new Intl.DateTimeFormat("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
-  }).format(new Date(date));
+  }).format(parsedDate);
+};
 
 export default function AdminEnquiriesPage() {
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
@@ -82,6 +90,7 @@ export default function AdminEnquiriesPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<EnquiryStatus | "">("");
@@ -94,32 +103,20 @@ export default function AdminEnquiriesPage() {
     sortOrder: "desc",
   });
 
-  const loadEnquiries = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getEnquiries(appliedFilters);
-
-      setEnquiries(response.data.enquiries);
-      setPagination(response.data.pagination);
-    } catch {
-      setError("Unable to load enquiries. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters]);
-
+  // One request implementation handles initial loading, filters,
+  // pagination, manual refresh, and retry.
   useEffect(() => {
     let active = true;
 
     const fetchEnquiries = async () => {
+      setLoading(true);
+      setError("");
+
       try {
         const response = await getEnquiries(appliedFilters);
 
         if (!active) return;
 
-        setError("");
         setEnquiries(response.data.enquiries);
         setPagination(response.data.pagination);
       } catch {
@@ -138,13 +135,10 @@ export default function AdminEnquiriesPage() {
     return () => {
       active = false;
     };
-  }, [appliedFilters]);
+  }, [appliedFilters, reloadKey]);
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    setLoading(true);
-    setError("");
 
     setAppliedFilters({
       search: search.trim() || undefined,
@@ -162,9 +156,6 @@ export default function AdminEnquiriesPage() {
     setStatus("");
     setPurpose("");
 
-    setLoading(true);
-    setError("");
-
     setAppliedFilters({
       page: 1,
       limit: ITEMS_PER_PAGE,
@@ -173,11 +164,18 @@ export default function AdminEnquiriesPage() {
     });
   };
 
-  const handlePageChange = (page: number) => {
-    if (page < 1 || page > pagination.totalPages) return;
+  const handleRefresh = () => {
+    setReloadKey((previous) => previous + 1);
+  };
 
-    setLoading(true);
-    setError("");
+  const handlePageChange = (page: number) => {
+    if (
+      page < 1 ||
+      page > pagination.totalPages ||
+      loading
+    ) {
+      return;
+    }
 
     setAppliedFilters((previous) => ({
       ...previous,
@@ -186,8 +184,13 @@ export default function AdminEnquiriesPage() {
   };
 
   const hasActiveFilters = Boolean(
-    appliedFilters.search || appliedFilters.status || appliedFilters.purpose,
+    appliedFilters.search ||
+      appliedFilters.status ||
+      appliedFilters.purpose,
   );
+
+  const focusClass =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2";
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6 p-5 md:p-8">
@@ -210,11 +213,14 @@ export default function AdminEnquiriesPage() {
 
         <button
           type="button"
-          onClick={() => void loadEnquiries()}
+          onClick={handleRefresh}
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60"
+          className={`inline-flex items-center justify-center gap-2 self-start rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60 ${focusClass}`}
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw
+            aria-hidden="true"
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+          />
           Refresh
         </button>
       </div>
@@ -232,7 +238,10 @@ export default function AdminEnquiriesPage() {
             </div>
 
             <div className="rounded-xl bg-[#E7EEE8] p-3">
-              <ClipboardList className="h-6 w-6 text-[#123C32]" />
+              <ClipboardList
+                aria-hidden="true"
+                className="h-6 w-6 text-[#123C32]"
+              />
             </div>
           </div>
         </div>
@@ -250,7 +259,10 @@ export default function AdminEnquiriesPage() {
             </div>
 
             <div className="rounded-xl bg-[#F7F5EF] p-3">
-              <Filter className="h-6 w-6 text-[#C6A15B]" />
+              <Filter
+                aria-hidden="true"
+                className="h-6 w-6 text-[#C6A15B]"
+              />
             </div>
           </div>
         </div>
@@ -259,7 +271,10 @@ export default function AdminEnquiriesPage() {
       {/* Filters */}
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm md:p-6">
         <div className="mb-5 flex items-center gap-2">
-          <Filter className="h-5 w-5 text-[#C6A15B]" />
+          <Filter
+            aria-hidden="true"
+            className="h-5 w-5 text-[#C6A15B]"
+          />
 
           <h3 className="font-semibold text-[#123C32]">
             Search and Filter Enquiries
@@ -278,15 +293,19 @@ export default function AdminEnquiriesPage() {
               </label>
 
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                />
 
                 <input
                   id="enquiry-search"
-                  type="text"
+                  name="search"
+                  type="search"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Customer name, email or phone..."
-                  className="w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
+                  className={`w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 ${focusClass}`}
                 />
               </div>
             </div>
@@ -302,11 +321,12 @@ export default function AdminEnquiriesPage() {
 
               <select
                 id="enquiry-status"
+                name="status"
                 value={status}
                 onChange={(event) =>
                   setStatus(event.target.value as EnquiryStatus | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className={`w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32] ${focusClass}`}
               >
                 <option value="">All Statuses</option>
 
@@ -329,11 +349,12 @@ export default function AdminEnquiriesPage() {
 
               <select
                 id="enquiry-purpose"
+                name="purpose"
                 value={purpose}
                 onChange={(event) =>
                   setPurpose(event.target.value as EnquiryPurpose | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className={`w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32] ${focusClass}`}
               >
                 <option value="">All Purposes</option>
 
@@ -349,22 +370,26 @@ export default function AdminEnquiriesPage() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+              disabled={loading}
+              className={`inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50 ${focusClass}`}
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-4 w-4" aria-hidden="true" />
               Apply Filters
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+              disabled={loading}
+              className={`rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusClass}`}
             >
               Reset Filters
             </button>
 
             {hasActiveFilters && (
-              <span className="text-xs text-[#C6A15B]">Filters applied</span>
+              <span className="text-xs text-[#C6A15B]" role="status">
+                Filters applied
+              </span>
             )}
           </div>
         </form>
@@ -387,16 +412,23 @@ export default function AdminEnquiriesPage() {
         </div>
 
         {error && (
-          <div className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4"
+          >
+            <AlertCircle
+              aria-hidden="true"
+              className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+            />
 
             <div className="flex-1">
               <p className="text-sm font-medium text-red-700">{error}</p>
 
               <button
                 type="button"
-                onClick={() => void loadEnquiries()}
-                className="mt-2 text-xs font-semibold text-red-700 underline"
+                onClick={handleRefresh}
+                className={`mt-2 text-xs font-semibold text-red-700 underline ${focusClass}`}
               >
                 Try again
               </button>
@@ -405,9 +437,16 @@ export default function AdminEnquiriesPage() {
         )}
 
         {loading ? (
-          <div className="flex min-h-72 items-center justify-center">
+          <div
+            className="flex min-h-72 items-center justify-center"
+            role="status"
+            aria-live="polite"
+          >
             <div className="flex items-center gap-3 text-[#123C32]">
-              <LoaderCircle className="h-6 w-6 animate-spin" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="h-6 w-6 animate-spin"
+              />
 
               <span className="text-sm">Loading enquiries...</span>
             </div>
@@ -415,10 +454,15 @@ export default function AdminEnquiriesPage() {
         ) : !error && enquiries.length === 0 ? (
           <div className="flex min-h-72 flex-col items-center justify-center px-5 text-center">
             <div className="mb-4 rounded-full bg-[#E7EEE8] p-4">
-              <ClipboardList className="h-8 w-8 text-[#123C32]" />
+              <ClipboardList
+                aria-hidden="true"
+                className="h-8 w-8 text-[#123C32]"
+              />
             </div>
 
-            <h4 className="font-semibold text-[#123C32]">No enquiries found</h4>
+            <h4 className="font-semibold text-[#123C32]">
+              No enquiries found
+            </h4>
 
             <p className="mt-2 max-w-md text-sm text-gray-500">
               No enquiries match your current search or filters. Try changing
@@ -429,15 +473,24 @@ export default function AdminEnquiriesPage() {
           <>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[1100px] border-collapse text-left">
+                <caption className="sr-only">
+                  Customer enquiries, linked properties, purpose, status,
+                  assigned agents, received dates, and management links.
+                </caption>
+
                 <thead className="bg-[#F7F5EF]">
                   <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    <th className="px-5 py-4 md:px-6">Customer</th>
-                    <th className="px-5 py-4">Property</th>
-                    <th className="px-5 py-4">Purpose</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4">Assigned Agent</th>
-                    <th className="px-5 py-4">Received</th>
-                    <th className="px-5 py-4 text-right">Action</th>
+                    <th scope="col" className="px-5 py-4 md:px-6">
+                      Customer
+                    </th>
+                    <th scope="col" className="px-5 py-4">Property</th>
+                    <th scope="col" className="px-5 py-4">Purpose</th>
+                    <th scope="col" className="px-5 py-4">Status</th>
+                    <th scope="col" className="px-5 py-4">Assigned Agent</th>
+                    <th scope="col" className="px-5 py-4">Received</th>
+                    <th scope="col" className="px-5 py-4 text-right">
+                      Action
+                    </th>
                   </tr>
                 </thead>
 
@@ -514,7 +567,10 @@ export default function AdminEnquiriesPage() {
                           </div>
                         ) : (
                           <span className="inline-flex items-center gap-1 text-xs text-amber-600">
-                            <UserRound className="h-3.5 w-3.5" />
+                            <UserRound
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5"
+                            />
                             Unassigned
                           </span>
                         )}
@@ -531,9 +587,10 @@ export default function AdminEnquiriesPage() {
                       <td className="px-5 py-4 text-right">
                         <Link
                           href={`/admin/enquiries/${enquiry._id}`}
-                          className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8]"
+                          aria-label={`Manage enquiry from ${enquiry.customerName}`}
+                          className={`inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8] ${focusClass}`}
                         >
-                          <Eye className="h-4 w-4" />
+                          <Eye className="h-4 w-4" aria-hidden="true" />
                           Manage
                         </Link>
                       </td>
@@ -545,7 +602,7 @@ export default function AdminEnquiriesPage() {
 
             {/* Pagination */}
             <div className="flex flex-col justify-between gap-4 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center md:px-6">
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-gray-500" aria-live="polite">
                 Page {pagination.page} of {pagination.totalPages || 1}
                 {" · "}
                 {pagination.total} total enquiries
@@ -556,9 +613,9 @@ export default function AdminEnquiriesPage() {
                   type="button"
                   onClick={() => handlePageChange(pagination.page - 1)}
                   disabled={!pagination.hasPreviousPage || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                   Previous
                 </button>
 
@@ -566,10 +623,10 @@ export default function AdminEnquiriesPage() {
                   type="button"
                   onClick={() => handlePageChange(pagination.page + 1)}
                   disabled={!pagination.hasNextPage || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`}
                 >
                   Next
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
             </div>

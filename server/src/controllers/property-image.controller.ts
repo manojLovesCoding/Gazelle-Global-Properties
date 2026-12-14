@@ -1,4 +1,3 @@
-
 import type { RequestHandler } from "express";
 import { isValidObjectId } from "mongoose";
 
@@ -182,11 +181,7 @@ export const setPrimaryPropertyImage: RequestHandler = async (
 };
 
 // Reorder property images.
-export const reorderPropertyImages: RequestHandler = async (
-  req,
-  res,
-  next,
-) => {
+export const reorderPropertyImages: RequestHandler = async (req, res, next) => {
   try {
     if (!req.user) {
       throw new ApiError(401, "Authentication required.");
@@ -278,6 +273,8 @@ export const reorderPropertyImages: RequestHandler = async (
 };
 
 // Delete one property image from Cloudinary and MongoDB.
+
+// Delete one property image from MongoDB, then clean up Cloudinary.
 export const deletePropertyImageById: RequestHandler = async (
   req,
   res,
@@ -295,9 +292,7 @@ export const deletePropertyImageById: RequestHandler = async (
     }
 
     const publicId =
-      typeof req.body?.publicId === "string"
-        ? req.body.publicId.trim()
-        : "";
+      typeof req.body?.publicId === "string" ? req.body.publicId.trim() : "";
 
     if (!publicId) {
       throw new ApiError(400, "Image public ID is required.");
@@ -332,15 +327,12 @@ export const deletePropertyImageById: RequestHandler = async (
       throw new ApiError(404, "Property image not found.");
     }
 
-    // Delete from Cloudinary first to avoid losing the database reference
-    // when Cloudinary deletion fails.
-    await deletePropertyImage(publicId);
-
     const wasPrimary = image.isPrimary;
 
+    // Update MongoDB before deleting the remote Cloudinary asset.
     property.images.splice(imageIndex, 1);
 
-    // Assign primary status to the first remaining image if necessary.
+    // Promote the first remaining image if the primary was deleted.
     if (wasPrimary && property.images.length > 0) {
       const nextPrimary = [...property.images].sort(
         (a: PropertyImage, b: PropertyImage) => a.order - b.order,
@@ -355,7 +347,23 @@ export const deletePropertyImageById: RequestHandler = async (
 
     property.updatedBy = req.user.id;
 
+    // If this save fails, Cloudinary is left untouched.
     await property.save();
+
+    // Cloudinary cleanup happens only after MongoDB succeeds.
+    // A cleanup failure must not undo the successful database update.
+    try {
+      await deletePropertyImage(publicId);
+    } catch (cleanupError) {
+      console.error(
+        "Property image was removed from MongoDB, but Cloudinary cleanup failed.",
+        {
+          propertyId: id,
+          publicId,
+          error: cleanupError,
+        },
+      );
+    }
 
     res.status(200).json({
       success: true,

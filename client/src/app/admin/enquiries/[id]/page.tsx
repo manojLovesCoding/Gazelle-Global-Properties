@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -27,6 +27,7 @@ import {
 import type { Enquiry, EnquiryStatus } from "@/types/enquiry";
 
 import api from "@/lib/axios";
+import useAdminAuth from "@/hooks/useAdminAuth";
 
 const STATUS_TRANSITIONS: Record<EnquiryStatus, EnquiryStatus[]> = {
   new: ["contacted", "closed"],
@@ -46,7 +47,7 @@ interface AgentOption {
 interface AgentsResponse {
   success: boolean;
   data: {
-    users: AgentOption[];
+    agents: AgentOption[];
   };
 }
 
@@ -128,10 +129,17 @@ export default function AdminEnquiryDetailsPage() {
   const params = useParams<{ id: string }>();
   const enquiryId = params.id;
 
+  const { user, loading: authLoading } = useAdminAuth();
+
+  const canAssignAgent = user?.role === "admin" || user?.role === "staff";
+
   const [enquiry, setEnquiry] = useState<Enquiry | null>(null);
   const [agents, setAgents] = useState<AgentOption[]>([]);
+
   const [loading, setLoading] = useState(true);
+  const [agentsLoading, setAgentsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [agentsError, setAgentsError] = useState("");
 
   const [selectedStatus, setSelectedStatus] = useState<EnquiryStatus>("new");
 
@@ -144,71 +152,30 @@ export default function AdminEnquiryDetailsPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [actionError, setActionError] = useState("");
 
-  const loadEnquiry = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
+  const [enquiryReloadKey, setEnquiryReloadKey] = useState(0);
+  const [agentsReloadKey, setAgentsReloadKey] = useState(0);
 
-      const response = await getEnquiryById(enquiryId);
-      const record = response.data.enquiry;
+  const savingRef = useRef(false);
+  const assigningRef = useRef(false);
 
-      setEnquiry(record);
-      setSelectedStatus(record.status);
-      setInternalNotes(record.internalNotes || "");
-      setSelectedAgent(record.assignedAgent?._id || "");
-    } catch {
-      setEnquiry(null);
-      setError("Unable to load enquiry details. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [enquiryId]);
-
-  const loadAgents = useCallback(async () => {
-    try {
-      const response = await api.get<AgentsResponse>("/users", {
-        params: {
-          role: "agent",
-          status: "active",
-          page: 1,
-          limit: 100,
-        },
-      });
-
-      setAgents(response.data.data.users);
-    } catch {
-      setActionError(
-        "Unable to load active Agents. Please refresh and try again.",
-      );
-    }
-  }, []);
-
+  // Load enquiry details independently.
   useEffect(() => {
     let active = true;
 
-    const fetchData = async () => {
+    const fetchEnquiry = async () => {
       try {
-        const [enquiryResponse, agentsResponse] = await Promise.all([
-          getEnquiryById(enquiryId),
-          api.get<AgentsResponse>("/users", {
-            params: {
-              role: "agent",
-              status: "active",
-              page: 1,
-              limit: 100,
-            },
-          }),
-        ]);
+        setError("");
+
+        const response = await getEnquiryById(enquiryId);
 
         if (!active) return;
 
-        const record = enquiryResponse.data.enquiry;
+        const record = response.data.enquiry;
 
         setEnquiry(record);
         setSelectedStatus(record.status);
         setInternalNotes(record.internalNotes || "");
         setSelectedAgent(record.assignedAgent?._id || "");
-        setAgents(agentsResponse.data.data.users);
       } catch {
         if (active) {
           setEnquiry(null);
@@ -219,18 +186,75 @@ export default function AdminEnquiryDetailsPage() {
       }
     };
 
-    void fetchData();
+    void fetchEnquiry();
 
     return () => {
       active = false;
     };
-  }, [enquiryId]);
+  }, [enquiryId, enquiryReloadKey]);
+
+  // Agent options are only required by Admin and Staff.
+  // A failure here must not prevent enquiry details from loading.
+  useEffect(() => {
+    if (authLoading || !canAssignAgent) return;
+
+    let active = true;
+
+    const fetchAgents = async () => {
+      try {
+        setAgentsError("");
+
+        const response = await api.get<AgentsResponse>("/users/active-agents");
+
+        if (active) {
+          setAgents(response.data.data.agents);
+        }
+      } catch {
+        if (active) {
+          setAgentsError("Unable to load active Agents. Please try again.");
+        }
+      } finally {
+        if (active) setAgentsLoading(false);
+      }
+    };
+
+    void fetchAgents();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, canAssignAgent, agentsReloadKey]);
+
+  const handleRetryEnquiry = () => {
+    setLoading(true);
+    setError("");
+    setEnquiryReloadKey((current) => current + 1);
+  };
+
+  const handleRetryAgents = () => {
+    setAgentsLoading(true);
+    setAgentsError("");
+    setAgentsReloadKey((current) => current + 1);
+  };
+
+  const handleRefresh = () => {
+    setSuccessMessage("");
+    setActionError("");
+
+    handleRetryEnquiry();
+
+    if (canAssignAgent) {
+      handleRetryAgents();
+    }
+  };
 
   const handleSaveChanges = async () => {
-    if (!enquiry || saving) return;
+    if (!enquiry || savingRef.current) return;
+
+    const trimmedNotes = internalNotes.trim();
 
     const statusChanged = selectedStatus !== enquiry.status;
-    const notesChanged = internalNotes !== (enquiry.internalNotes || "");
+    const notesChanged = trimmedNotes !== (enquiry.internalNotes || "");
 
     if (!statusChanged && !notesChanged) {
       setActionError("There are no changes to save.");
@@ -245,6 +269,8 @@ export default function AdminEnquiryDetailsPage() {
       return;
     }
 
+    savingRef.current = true;
+
     try {
       setSaving(true);
       setActionError("");
@@ -252,12 +278,24 @@ export default function AdminEnquiryDetailsPage() {
 
       const response = await updateEnquiry(enquiryId, {
         ...(statusChanged ? { status: selectedStatus } : {}),
-        ...(notesChanged ? { internalNotes } : {}),
+        ...(notesChanged ? { internalNotes: trimmedNotes } : {}),
       });
 
       const updatedEnquiry = response.data.enquiry;
 
-      setEnquiry(updatedEnquiry);
+      // The update endpoint returns an unpopulated enquiry.
+      // Preserve the populated property and assigned-agent details.
+      setEnquiry((current) =>
+        current
+          ? {
+              ...current,
+              ...updatedEnquiry,
+              property: current.property,
+              assignedAgent: current.assignedAgent,
+            }
+          : updatedEnquiry,
+      );
+
       setSelectedStatus(updatedEnquiry.status);
       setInternalNotes(updatedEnquiry.internalNotes || "");
 
@@ -265,17 +303,22 @@ export default function AdminEnquiryDetailsPage() {
     } catch {
       setActionError("Unable to save enquiry changes. Please try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleAssignAgent = async () => {
-    if (!enquiry || !selectedAgent || assigning) return;
-
-    if (selectedAgent === enquiry.assignedAgent?._id) {
-      setActionError("This Agent is already assigned.");
+    if (
+      !enquiry ||
+      !selectedAgent ||
+      assigningRef.current ||
+      selectedAgent === enquiry.assignedAgent?._id
+    ) {
       return;
     }
+
+    assigningRef.current = true;
 
     try {
       setAssigning(true);
@@ -286,15 +329,25 @@ export default function AdminEnquiryDetailsPage() {
         assignedAgent: selectedAgent,
       });
 
-      setEnquiry(response.data.enquiry);
-      setSelectedAgent(
-        response.data.enquiry.assignedAgent?._id || selectedAgent,
+      const updatedEnquiry = response.data.enquiry;
+
+      setEnquiry((current) =>
+        current
+          ? {
+              ...current,
+              ...updatedEnquiry,
+              property: current.property,
+            }
+          : updatedEnquiry,
       );
+
+      setSelectedAgent(updatedEnquiry.assignedAgent?._id || selectedAgent);
 
       setSuccessMessage(response.message || "Agent assigned successfully.");
     } catch {
       setActionError("Unable to assign Agent. Please try again.");
     } finally {
+      assigningRef.current = false;
       setAssigning(false);
     }
   };
@@ -302,8 +355,12 @@ export default function AdminEnquiryDetailsPage() {
   if (loading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-[#123C32]">
-          <LoaderCircle className="h-6 w-6 animate-spin" />
+        <div
+          className="flex items-center gap-3 text-[#123C32]"
+          role="status"
+          aria-live="polite"
+        >
+          <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden="true" />
           <span className="text-sm">Loading enquiry details...</span>
         </div>
       </div>
@@ -313,28 +370,31 @@ export default function AdminEnquiryDetailsPage() {
   if (error || !enquiry) {
     return (
       <div className="mx-auto max-w-4xl p-5 py-16 text-center md:p-8">
-        <AlertCircle className="mx-auto mb-4 h-12 w-12 text-red-500" />
+        <AlertCircle
+          className="mx-auto mb-4 h-12 w-12 text-red-500"
+          aria-hidden="true"
+        />
 
         <h2 className="text-xl font-semibold text-[#123C32]">
           Enquiry Not Available
         </h2>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-gray-500" role="alert">
           {error || "The requested enquiry could not be found."}
         </p>
 
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
             type="button"
-            onClick={() => void loadEnquiry()}
-            className="rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143]"
+            onClick={handleRetryEnquiry}
+            className="rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
           >
             Try Again
           </button>
 
           <Link
             href="/admin/enquiries"
-            className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
           >
             Back to Enquiries
           </Link>
@@ -364,9 +424,9 @@ export default function AdminEnquiryDetailsPage() {
         <div>
           <Link
             href="/admin/enquiries"
-            className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32]"
+            className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Enquiries
           </Link>
 
@@ -385,13 +445,14 @@ export default function AdminEnquiryDetailsPage() {
 
         <button
           type="button"
-          onClick={() => {
-            void loadEnquiry();
-            void loadAgents();
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
+          onClick={handleRefresh}
+          disabled={loading}
+          className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
           Refresh
         </button>
       </div>
@@ -443,6 +504,7 @@ export default function AdminEnquiryDetailsPage() {
       {successMessage && (
         <div
           role="status"
+          aria-live="polite"
           className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
         >
           {successMessage}
@@ -458,7 +520,10 @@ export default function AdminEnquiryDetailsPage() {
           <div className="space-y-5">
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#E7EEE8] p-2">
-                <UserRound className="h-5 w-5 text-[#123C32]" />
+                <UserRound
+                  className="h-5 w-5 text-[#123C32]"
+                  aria-hidden="true"
+                />
               </div>
               <div>
                 <p className="text-xs text-gray-400">Customer Name</p>
@@ -470,13 +535,13 @@ export default function AdminEnquiryDetailsPage() {
 
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#E7EEE8] p-2">
-                <Mail className="h-5 w-5 text-[#123C32]" />
+                <Mail className="h-5 w-5 text-[#123C32]" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <p className="text-xs text-gray-400">Email Address</p>
                 <a
                   href={`mailto:${enquiry.email}`}
-                  className="mt-1 block break-all text-sm font-medium text-[#123C32] hover:underline"
+                  className="mt-1 block break-all text-sm font-medium text-[#123C32] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
                 >
                   {enquiry.email}
                 </a>
@@ -485,13 +550,13 @@ export default function AdminEnquiryDetailsPage() {
 
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#E7EEE8] p-2">
-                <Phone className="h-5 w-5 text-[#123C32]" />
+                <Phone className="h-5 w-5 text-[#123C32]" aria-hidden="true" />
               </div>
               <div>
                 <p className="text-xs text-gray-400">Phone Number</p>
                 <a
                   href={`tel:${enquiry.phone}`}
-                  className="mt-1 block text-sm font-medium text-[#123C32] hover:underline"
+                  className="mt-1 block text-sm font-medium text-[#123C32] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
                 >
                   {enquiry.phone}
                 </a>
@@ -518,7 +583,10 @@ export default function AdminEnquiryDetailsPage() {
 
               <div className="mt-4 space-y-3">
                 <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#C6A15B]" />
+                  <MapPin
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[#C6A15B]"
+                    aria-hidden="true"
+                  />
                   <p className="text-sm leading-6 text-gray-600">
                     {propertyLocation || "Location not available"}
                   </p>
@@ -538,7 +606,8 @@ export default function AdminEnquiryDetailsPage() {
               <Link
                 href={`/properties/${enquiry.property.slug}`}
                 target="_blank"
-                className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
               >
                 View Public Property
               </Link>
@@ -563,7 +632,10 @@ export default function AdminEnquiryDetailsPage() {
         description="Original message submitted through the contact form"
       >
         <div className="flex items-start gap-3">
-          <MessageSquare className="mt-1 h-5 w-5 shrink-0 text-[#C6A15B]" />
+          <MessageSquare
+            className="mt-1 h-5 w-5 shrink-0 text-[#C6A15B]"
+            aria-hidden="true"
+          />
           <p className="whitespace-pre-wrap text-sm leading-7 text-gray-600">
             {enquiry.message}
           </p>
@@ -587,10 +659,11 @@ export default function AdminEnquiryDetailsPage() {
             <select
               id="enquiry-status"
               value={selectedStatus}
+              disabled={saving}
               onChange={(event) =>
                 setSelectedStatus(event.target.value as EnquiryStatus)
               }
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] sm:max-w-md"
+              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] focus-visible:ring-2 focus-visible:ring-[#C6A15B]/40 disabled:cursor-not-allowed disabled:opacity-60 sm:max-w-md"
             >
               <option value={enquiry.status}>
                 {formatLabel(enquiry.status)} (Current)
@@ -623,10 +696,11 @@ export default function AdminEnquiryDetailsPage() {
               id="internal-notes"
               value={internalNotes}
               onChange={(event) => setInternalNotes(event.target.value)}
+              disabled={saving}
               rows={5}
               maxLength={5000}
               placeholder="Add internal follow-up notes, customer discussion details, or next steps..."
-              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32]"
+              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] focus-visible:ring-2 focus-visible:ring-[#C6A15B]/40 disabled:cursor-not-allowed disabled:opacity-60"
             />
 
             <p className="mt-1 text-right text-xs text-gray-400">
@@ -637,92 +711,130 @@ export default function AdminEnquiryDetailsPage() {
           <button
             type="button"
             onClick={() => void handleSaveChanges()}
-            disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={saving || assigning}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
+              <LoaderCircle
+                className="h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
             ) : (
-              <Save className="h-4 w-4" />
+              <Save className="h-4 w-4" aria-hidden="true" />
             )}
             {saving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </DetailSection>
 
-      {/* Agent assignment */}
-      <DetailSection
-        title="Agent Assignment"
-        description="Assign this enquiry to an active property Agent"
-      >
-        <div className="mb-5 flex items-start gap-3">
-          <div className="rounded-lg bg-[#E7EEE8] p-2">
-            <UserRound className="h-5 w-5 text-[#123C32]" />
-          </div>
+      {/* Agent assignment: Admin and Staff only */}
+      {canAssignAgent && (
+        <DetailSection
+          title="Agent Assignment"
+          description="Assign this enquiry to an active property Agent"
+        >
+          <div className="mb-5 flex items-start gap-3">
+            <div className="rounded-lg bg-[#E7EEE8] p-2">
+              <UserRound
+                className="h-5 w-5 text-[#123C32]"
+                aria-hidden="true"
+              />
+            </div>
 
-          <div>
-            <p className="text-xs text-gray-400">Currently Assigned Agent</p>
-            <p className="mt-1 text-sm font-semibold text-gray-800">
-              {enquiry.assignedAgent?.name || "Unassigned"}
-            </p>
-            {enquiry.assignedAgent?.email && (
-              <p className="mt-1 text-xs text-gray-500">
-                {enquiry.assignedAgent.email}
+            <div>
+              <p className="text-xs text-gray-400">Currently Assigned Agent</p>
+              <p className="mt-1 text-sm font-semibold text-gray-800">
+                {enquiry.assignedAgent?.name || "Unassigned"}
               </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label
-              htmlFor="assigned-agent"
-              className="mb-2 block text-sm font-medium text-gray-700"
-            >
-              Select Active Agent
-            </label>
-
-            <select
-              id="assigned-agent"
-              value={selectedAgent}
-              onChange={(event) => setSelectedAgent(event.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32]"
-            >
-              <option value="">Select an Agent</option>
-
-              {agents.map((agent) => (
-                <option key={agent._id} value={agent._id}>
-                  {agent.name} ({agent.email})
-                </option>
-              ))}
-            </select>
-
-            {agents.length === 0 && (
-              <p className="mt-2 text-xs text-gray-500">
-                No active Agents are currently available.
-              </p>
-            )}
+              {enquiry.assignedAgent?.email && (
+                <p className="mt-1 text-xs text-gray-500">
+                  {enquiry.assignedAgent.email}
+                </p>
+              )}
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleAssignAgent()}
-            disabled={
-              assigning ||
-              !selectedAgent ||
-              selectedAgent === enquiry.assignedAgent?._id
-            }
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/20 px-5 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {assigning ? (
-              <LoaderCircle className="h-4 w-4 animate-spin" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4" />
-            )}
-            {assigning ? "Assigning..." : "Assign Agent"}
-          </button>
-        </div>
-      </DetailSection>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label
+                htmlFor="assigned-agent"
+                className="mb-2 block text-sm font-medium text-gray-700"
+              >
+                Select Active Agent
+              </label>
+
+              <select
+                id="assigned-agent"
+                value={selectedAgent}
+                onChange={(event) => setSelectedAgent(event.target.value)}
+                disabled={agentsLoading || assigning}
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] focus-visible:ring-2 focus-visible:ring-[#C6A15B]/40 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">Select an Agent</option>
+
+                {agents.map((agent) => (
+                  <option key={agent._id} value={agent._id}>
+                    {agent.name} ({agent.email})
+                  </option>
+                ))}
+              </select>
+
+              {agentsLoading && (
+                <p
+                  className="mt-2 text-xs text-gray-500"
+                  role="status"
+                  aria-live="polite"
+                >
+                  Loading active Agents...
+                </p>
+              )}
+
+              {agentsError && (
+                <div className="mt-2 space-y-2">
+                  <p className="text-xs text-red-600" role="alert">
+                    {agentsError}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRetryAgents}
+                    className="text-xs font-medium text-[#123C32] underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
+                  >
+                    Retry loading Agents
+                  </button>
+                </div>
+              )}
+
+              {!agentsLoading && !agentsError && agents.length === 0 && (
+                <p className="mt-2 text-xs text-gray-500">
+                  No active Agents are currently available.
+                </p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleAssignAgent()}
+              disabled={
+                assigning ||
+                agentsLoading ||
+                !selectedAgent ||
+                selectedAgent === enquiry.assignedAgent?._id
+              }
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/20 px-5 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {assigning ? (
+                <LoaderCircle
+                  className="h-4 w-4 animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              )}
+              {assigning ? "Assigning..." : "Assign Agent"}
+            </button>
+          </div>
+        </DetailSection>
+      )}
 
       {/* Timeline */}
       <DetailSection
@@ -732,7 +844,10 @@ export default function AdminEnquiryDetailsPage() {
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="flex items-start gap-3">
             <div className="rounded-lg bg-[#E7EEE8] p-2">
-              <CalendarDays className="h-5 w-5 text-[#123C32]" />
+              <CalendarDays
+                className="h-5 w-5 text-[#123C32]"
+                aria-hidden="true"
+              />
             </div>
 
             <div>
@@ -745,7 +860,10 @@ export default function AdminEnquiryDetailsPage() {
 
           <div className="flex items-start gap-3">
             <div className="rounded-lg bg-[#F7F5EF] p-2">
-              <RefreshCw className="h-5 w-5 text-[#C6A15B]" />
+              <RefreshCw
+                className="h-5 w-5 text-[#C6A15B]"
+                aria-hidden="true"
+              />
             </div>
 
             <div>
@@ -762,9 +880,9 @@ export default function AdminEnquiryDetailsPage() {
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
         <Link
           href="/admin/enquiries"
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C6A15B]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Enquiries
         </Link>
       </div>

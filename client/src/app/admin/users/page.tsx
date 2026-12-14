@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -67,6 +67,7 @@ export default function AdminUsersPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Filter input values.
   const [search, setSearch] = useState("");
@@ -79,26 +80,15 @@ export default function AdminUsersPage() {
     limit: ITEMS_PER_PAGE,
   });
 
-  const loadTeamMembers = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getTeamMembers(appliedFilters);
-
-      setMembers(response.data.users);
-      setPagination(response.data.pagination);
-    } catch {
-      setError("Unable to load team members. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters]);
-
+  // One fetch implementation handles initial load, filtering,
+  // pagination, refresh, and retry.
   useEffect(() => {
     let active = true;
 
     const fetchTeamMembers = async () => {
+      setLoading(true);
+      setError("");
+
       try {
         const response = await getTeamMembers(appliedFilters);
 
@@ -106,7 +96,6 @@ export default function AdminUsersPage() {
 
         setMembers(response.data.users);
         setPagination(response.data.pagination);
-        setError("");
       } catch {
         if (active) {
           setError("Unable to load team members. Please try again.");
@@ -123,13 +112,10 @@ export default function AdminUsersPage() {
     return () => {
       active = false;
     };
-  }, [appliedFilters]);
+  }, [appliedFilters, reloadKey]);
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    setLoading(true);
-    setError("");
 
     setAppliedFilters({
       search: search.trim() || undefined,
@@ -145,13 +131,14 @@ export default function AdminUsersPage() {
     setRole("");
     setStatus("");
 
-    setLoading(true);
-    setError("");
-
     setAppliedFilters({
       page: 1,
       limit: ITEMS_PER_PAGE,
     });
+  };
+
+  const handleRefresh = () => {
+    setReloadKey((previous) => previous + 1);
   };
 
   const handlePageChange = (nextPage: number) => {
@@ -162,9 +149,6 @@ export default function AdminUsersPage() {
     ) {
       return;
     }
-
-    setLoading(true);
-    setError("");
 
     setAppliedFilters((current) => ({
       ...current,
@@ -183,6 +167,9 @@ export default function AdminUsersPage() {
   const inactiveMembers = members.filter((member) => !member.isActive).length;
   const staffMembers = members.filter((member) => member.role === "staff").length;
   const agentMembers = members.filter((member) => member.role === "agent").length;
+
+  const focusClass =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2";
 
   return (
     <div className="min-h-screen bg-[#F7F5EF] px-4 py-6 sm:px-6 lg:px-8">
@@ -206,11 +193,12 @@ export default function AdminUsersPage() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => void loadTeamMembers()}
+              onClick={handleRefresh}
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-50"
+              className={`inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-50 ${focusClass}`}
             >
               <RefreshCw
+                aria-hidden="true"
                 className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
               />
               Refresh
@@ -218,9 +206,9 @@ export default function AdminUsersPage() {
 
             <Link
               href="/admin/users/new"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#194D40]"
+              className={`inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#194D40] ${focusClass}`}
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Add Team Member
             </Link>
           </div>
@@ -231,12 +219,10 @@ export default function AdminUsersPage() {
           <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="rounded-lg bg-[#E7EEE8] p-3">
-                <Users className="h-5 w-5 text-[#123C32]" />
+                <Users className="h-5 w-5 text-[#123C32]" aria-hidden="true" />
               </div>
 
-              <span className="text-xs text-gray-400">
-                All results
-              </span>
+              <span className="text-xs text-gray-400">All results</span>
             </div>
 
             <p className="mt-4 text-2xl font-semibold text-[#123C32]">
@@ -251,12 +237,10 @@ export default function AdminUsersPage() {
           <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="rounded-lg bg-green-50 p-3">
-                <CheckCircle2 className="h-5 w-5 text-green-700" />
+                <CheckCircle2 className="h-5 w-5 text-green-700" aria-hidden="true" />
               </div>
 
-              <span className="text-xs text-gray-400">
-                Current page
-              </span>
+              <span className="text-xs text-gray-400">Current page</span>
             </div>
 
             <p className="mt-4 text-2xl font-semibold text-[#123C32]">
@@ -271,12 +255,10 @@ export default function AdminUsersPage() {
           <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="rounded-lg bg-blue-50 p-3">
-                <ShieldCheck className="h-5 w-5 text-blue-700" />
+                <ShieldCheck className="h-5 w-5 text-blue-700" aria-hidden="true" />
               </div>
 
-              <span className="text-xs text-gray-400">
-                Current page
-              </span>
+              <span className="text-xs text-gray-400">Current page</span>
             </div>
 
             <p className="mt-4 text-2xl font-semibold text-[#123C32]">
@@ -291,12 +273,10 @@ export default function AdminUsersPage() {
           <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <div className="rounded-lg bg-purple-50 p-3">
-                <UserRound className="h-5 w-5 text-purple-700" />
+                <UserRound className="h-5 w-5 text-purple-700" aria-hidden="true" />
               </div>
 
-              <span className="text-xs text-gray-400">
-                Current page
-              </span>
+              <span className="text-xs text-gray-400">Current page</span>
             </div>
 
             <p className="mt-4 text-2xl font-semibold text-[#123C32]">
@@ -312,7 +292,7 @@ export default function AdminUsersPage() {
         {/* Filters */}
         <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
           <div className="mb-4 flex items-center gap-2">
-            <Filter className="h-4 w-4 text-[#C6A15B]" />
+            <Filter className="h-4 w-4 text-[#C6A15B]" aria-hidden="true" />
 
             <h2 className="font-semibold text-[#123C32]">
               Search and Filters
@@ -324,62 +304,87 @@ export default function AdminUsersPage() {
             className="grid gap-4 lg:grid-cols-[minmax(220px,1fr)_180px_180px_auto_auto]"
           >
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <label htmlFor="team-search" className="sr-only">
+                Search by name or email
+              </label>
+
+              <Search
+                aria-hidden="true"
+                className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+              />
 
               <input
+                id="team-search"
+                name="search"
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search by name or email"
-                className="w-full rounded-lg border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
+                className={`w-full rounded-lg border border-gray-200 bg-white py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 ${focusClass}`}
               />
             </div>
 
-            <select
-              value={role}
-              onChange={(event) =>
-                setRole(event.target.value as TeamMemberRole | "")
-              }
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
-            >
-              <option value="">All Roles</option>
-              <option value="staff">Staff</option>
-              <option value="agent">Agent</option>
-            </select>
+            <div>
+              <label htmlFor="team-role" className="sr-only">
+                Filter by role
+              </label>
 
-            <select
-              value={status}
-              onChange={(event) =>
-                setStatus(event.target.value as TeamMemberStatus | "")
-              }
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
-            >
-              <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+              <select
+                id="team-role"
+                name="role"
+                value={role}
+                onChange={(event) =>
+                  setRole(event.target.value as TeamMemberRole | "")
+                }
+                className={`w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 ${focusClass}`}
+              >
+                <option value="">All Roles</option>
+                <option value="staff">Staff</option>
+                <option value="agent">Agent</option>
+              </select>
+            </div>
+
+            <div>
+              <label htmlFor="team-status" className="sr-only">
+                Filter by account status
+              </label>
+
+              <select
+                id="team-status"
+                name="status"
+                value={status}
+                onChange={(event) =>
+                  setStatus(event.target.value as TeamMemberStatus | "")
+                }
+                className={`w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 ${focusClass}`}
+              >
+                <option value="">All Statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#194D40] disabled:cursor-not-allowed disabled:opacity-50"
+              className={`inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#194D40] disabled:cursor-not-allowed disabled:opacity-50 ${focusClass}`}
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-4 w-4" aria-hidden="true" />
               Apply Filters
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              disabled={loading && !hasActiveFilters}
-              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={loading}
+              className={`rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusClass}`}
             >
               Reset
             </button>
           </form>
 
           {hasActiveFilters && (
-            <p className="mt-3 text-xs text-[#C6A15B]">
+            <p className="mt-3 text-xs text-[#C6A15B]" role="status">
               Filters applied
             </p>
           )}
@@ -404,8 +409,15 @@ export default function AdminUsersPage() {
           </div>
 
           {error && (
-            <div className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4">
-              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4"
+            >
+              <AlertCircle
+                aria-hidden="true"
+                className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+              />
 
               <div className="flex-1">
                 <p className="text-sm font-medium text-red-700">
@@ -414,8 +426,8 @@ export default function AdminUsersPage() {
 
                 <button
                   type="button"
-                  onClick={() => void loadTeamMembers()}
-                  className="mt-2 text-xs font-semibold text-red-700 underline"
+                  onClick={handleRefresh}
+                  className={`mt-2 text-xs font-semibold text-red-700 underline ${focusClass}`}
                 >
                   Try again
                 </button>
@@ -424,9 +436,16 @@ export default function AdminUsersPage() {
           )}
 
           {loading ? (
-            <div className="flex min-h-72 items-center justify-center">
+            <div
+              className="flex min-h-72 items-center justify-center"
+              role="status"
+              aria-live="polite"
+            >
               <div className="flex items-center gap-3 text-[#123C32]">
-                <LoaderCircle className="h-6 w-6 animate-spin" />
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="h-6 w-6 animate-spin"
+                />
 
                 <span className="text-sm">
                   Loading team members...
@@ -436,7 +455,7 @@ export default function AdminUsersPage() {
           ) : !error && members.length === 0 ? (
             <div className="flex min-h-72 flex-col items-center justify-center px-5 text-center">
               <div className="mb-4 rounded-full bg-[#E7EEE8] p-4">
-                <Users className="h-8 w-8 text-[#123C32]" />
+                <Users className="h-8 w-8 text-[#123C32]" aria-hidden="true" />
               </div>
 
               <h3 className="font-semibold text-[#123C32]">
@@ -451,9 +470,9 @@ export default function AdminUsersPage() {
               {!hasActiveFilters && (
                 <Link
                   href="/admin/users/new"
-                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#194D40]"
+                  className={`mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#194D40] ${focusClass}`}
                 >
-                  <Plus className="h-4 w-4" />
+                  <Plus className="h-4 w-4" aria-hidden="true" />
                   Add Team Member
                 </Link>
               )}
@@ -462,15 +481,24 @@ export default function AdminUsersPage() {
             <>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1000px] border-collapse text-left">
+                  <caption className="sr-only">
+                    Team members, their roles, contact details, account status,
+                    login dates, and management links.
+                  </caption>
+
                   <thead className="bg-[#F7F5EF]">
                     <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                      <th className="px-5 py-4 md:px-6">Team Member</th>
-                      <th className="px-5 py-4">Role</th>
-                      <th className="px-5 py-4">Phone</th>
-                      <th className="px-5 py-4">Status</th>
-                      <th className="px-5 py-4">Last Login</th>
-                      <th className="px-5 py-4">Joined</th>
-                      <th className="px-5 py-4 text-right">Action</th>
+                      <th scope="col" className="px-5 py-4 md:px-6">
+                        Team Member
+                      </th>
+                      <th scope="col" className="px-5 py-4">Role</th>
+                      <th scope="col" className="px-5 py-4">Phone</th>
+                      <th scope="col" className="px-5 py-4">Status</th>
+                      <th scope="col" className="px-5 py-4">Last Login</th>
+                      <th scope="col" className="px-5 py-4">Joined</th>
+                      <th scope="col" className="px-5 py-4 text-right">
+                        Action
+                      </th>
                     </tr>
                   </thead>
 
@@ -480,14 +508,13 @@ export default function AdminUsersPage() {
                         key={member._id}
                         className="transition hover:bg-[#F7F5EF]/70"
                       >
-                        {/* Team member */}
                         <td className="px-5 py-4 md:px-6">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7EEE8] text-sm font-semibold text-[#123C32]">
-                              {member.name
-                                .trim()
-                                .charAt(0)
-                                .toUpperCase()}
+                            <div
+                              aria-hidden="true"
+                              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E7EEE8] text-sm font-semibold text-[#123C32]"
+                            >
+                              {member.name.trim().charAt(0).toUpperCase()}
                             </div>
 
                             <div className="min-w-0">
@@ -502,7 +529,6 @@ export default function AdminUsersPage() {
                           </div>
                         </td>
 
-                        {/* Role */}
                         <td className="px-5 py-4">
                           <span
                             className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium ${ROLE_STYLES[member.role]}`}
@@ -511,49 +537,51 @@ export default function AdminUsersPage() {
                           </span>
                         </td>
 
-                        {/* Phone */}
                         <td className="px-5 py-4">
                           <span className="text-sm text-gray-600">
                             {member.phone || "—"}
                           </span>
                         </td>
 
-                        {/* Status */}
                         <td className="px-5 py-4">
                           {member.isActive ? (
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-green-100 bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
-                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              <CheckCircle2
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                              />
                               Active
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
-                              <XCircle className="h-3.5 w-3.5" />
+                              <XCircle
+                                aria-hidden="true"
+                                className="h-3.5 w-3.5"
+                              />
                               Inactive
                             </span>
                           )}
                         </td>
 
-                        {/* Last login */}
                         <td className="px-5 py-4">
                           <span className="whitespace-nowrap text-xs text-gray-500">
                             {formatDate(member.lastLoginAt)}
                           </span>
                         </td>
 
-                        {/* Joined */}
                         <td className="px-5 py-4">
                           <span className="whitespace-nowrap text-xs text-gray-500">
                             {formatDate(member.createdAt)}
                           </span>
                         </td>
 
-                        {/* Action */}
                         <td className="px-5 py-4 text-right">
                           <Link
                             href={`/admin/users/${member._id}`}
-                            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8]"
+                            aria-label={`Manage ${member.name}`}
+                            className={`inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8] ${focusClass}`}
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-4 w-4" aria-hidden="true" />
                             Manage
                           </Link>
                         </td>
@@ -565,7 +593,7 @@ export default function AdminUsersPage() {
 
               {/* Pagination */}
               <div className="flex flex-col justify-between gap-4 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center md:px-6">
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500" aria-live="polite">
                   Page {pagination.currentPage} of{" "}
                   {pagination.totalPages || 1}
                   {" · "}
@@ -579,9 +607,9 @@ export default function AdminUsersPage() {
                       handlePageChange(pagination.currentPage - 1)
                     }
                     disabled={!pagination.hasPreviousPage || loading}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`}
                   >
-                    <ChevronLeft className="h-4 w-4" />
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                     Previous
                   </button>
 
@@ -591,10 +619,10 @@ export default function AdminUsersPage() {
                       handlePageChange(pagination.currentPage + 1)
                     }
                     disabled={!pagination.hasNextPage || loading}
-                    className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusClass}`}
                   >
                     Next
-                    <ChevronRight className="h-4 w-4" />
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>

@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -91,12 +90,11 @@ export default function AdminDashboardPage() {
   const isAdmin = user?.role === "admin";
 
   const loadDashboardStats = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
     try {
-      setLoading(true);
-      setError("");
-
       const dashboardStats = await getDashboardStats();
-
       setStats(dashboardStats);
     } catch {
       setError("Unable to load dashboard statistics. Please try again.");
@@ -111,9 +109,10 @@ export default function AdminDashboardPage() {
     let active = true;
 
     const fetchStats = async () => {
-      try {
-        setError("");
+      setLoading(true);
+      setError("");
 
+      try {
         const dashboardStats = await getDashboardStats();
 
         if (active) {
@@ -164,17 +163,20 @@ export default function AdminDashboardPage() {
 
         <Link
           href="/admin/properties"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1b5143]"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1b5143] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A15B]"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Manage Properties
         </Link>
       </section>
 
       {error && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="mb-6 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+          role="alert"
+        >
           <div className="flex items-center gap-2 text-sm text-red-700">
-            <AlertCircle className="h-5 w-5 shrink-0" />
+            <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
             {error}
           </div>
 
@@ -182,9 +184,9 @@ export default function AdminDashboardPage() {
             type="button"
             onClick={() => void loadDashboardStats()}
             disabled={loading}
-            className="inline-flex items-center gap-2 text-sm font-medium text-red-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 text-sm font-medium text-red-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-700 disabled:opacity-50"
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
             Retry
           </button>
         </div>
@@ -200,9 +202,12 @@ export default function AdminDashboardPage() {
             type="button"
             onClick={() => void loadDashboardStats()}
             disabled={loading}
-            className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#123C32] disabled:opacity-50"
+            className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-[#123C32] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A15B] disabled:opacity-50"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
             Refresh
           </button>
         </div>
@@ -215,21 +220,33 @@ export default function AdminDashboardPage() {
               <Link
                 key={card.key}
                 href={card.href}
-                className="group rounded-xl border border-[#123C32]/10 bg-white p-5 transition hover:-translate-y-1 hover:shadow-md"
+                className="group rounded-xl border border-[#123C32]/10 bg-white p-5 transition hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A15B]"
               >
                 <div className="mb-5 flex items-center justify-between">
                   <div className="rounded-lg bg-[#E7EEE8] p-3">
-                    <Icon className="h-5 w-5 text-[#123C32]" />
+                    <Icon
+                      className="h-5 w-5 text-[#123C32]"
+                      aria-hidden="true"
+                    />
                   </div>
 
-                  <ArrowUpRight className="h-4 w-4 text-gray-300 transition group-hover:text-[#C6A15B]" />
+                  <ArrowUpRight
+                    className="h-4 w-4 text-gray-300 transition group-hover:text-[#C6A15B]"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <p className="text-sm text-gray-500">{card.title}</p>
 
-                <div className="my-2 flex min-h-9 items-center">
+                <div
+                  className="my-2 flex min-h-9 items-center"
+                  aria-live="polite"
+                >
                   {loading ? (
-                    <LoaderCircle className="h-6 w-6 animate-spin text-[#C6A15B]" />
+                    <LoaderCircle
+                      className="h-6 w-6 animate-spin text-[#C6A15B]"
+                      aria-label="Loading statistics"
+                    />
                   ) : (
                     <span className="text-3xl font-semibold text-[#123C32]">
                       {stats[card.key].toLocaleString("en-IN")}
@@ -257,10 +274,10 @@ export default function AdminDashboardPage() {
               <Link
                 key={action.title}
                 href={action.href}
-                className="group rounded-xl border border-[#123C32]/10 bg-white p-6 transition hover:-translate-y-1 hover:shadow-md"
+                className="group rounded-xl border border-[#123C32]/10 bg-white p-6 transition hover:-translate-y-1 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C6A15B]"
               >
                 <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-[#E7EEE8]">
-                  <Icon className="h-5 w-5 text-[#123C32]" />
+                  <Icon className="h-5 w-5 text-[#123C32]" aria-hidden="true" />
                 </div>
 
                 <h4 className="mb-2 font-semibold text-[#123C32]">
@@ -273,7 +290,10 @@ export default function AdminDashboardPage() {
 
                 <span className="inline-flex items-center gap-2 text-sm font-medium text-[#C6A15B]">
                   Open section
-                  <ArrowUpRight className="h-4 w-4 transition group-hover:translate-x-1 group-hover:-translate-y-1" />
+                  <ArrowUpRight
+                    className="h-4 w-4 transition group-hover:translate-x-1 group-hover:-translate-y-1"
+                    aria-hidden="true"
+                  />
                 </span>
               </Link>
             );

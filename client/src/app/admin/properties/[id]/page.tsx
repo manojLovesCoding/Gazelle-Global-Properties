@@ -144,6 +144,8 @@ export default function AdminPropertyDetailsPage() {
   const { user } = useAdminAuth();
   const canManageStatus = user?.role === "admin" || user?.role === "staff";
   const canDeleteProperty = user?.role === "admin";
+  const canManageImageControls =
+    user?.role === "admin" || user?.role === "staff";
 
   const [property, setProperty] = useState<AdminProperty | null>(null);
   const [loading, setLoading] = useState(true);
@@ -368,9 +370,7 @@ export default function AdminPropertyDetailsPage() {
 
     if (!confirmed) return;
 
-    const confirmation = window.prompt(
-      'Type DELETE to confirm this action.',
-    );
+    const confirmation = window.prompt("Type DELETE to confirm this action.");
 
     if (confirmation !== "DELETE") {
       if (confirmation !== null) {
@@ -841,67 +841,82 @@ export default function AdminPropertyDetailsPage() {
                         Image {index + 1}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleReorderImage(index, "up")}
-                          disabled={
-                            index === 0 ||
-                            Boolean(imageActionId) ||
-                            !image.publicId
-                          }
-                          aria-label={`Move image ${index + 1} earlier`}
-                          title="Move earlier"
-                          className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <ChevronUp className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleReorderImage(index, "down")}
-                          disabled={
-                            index === images.length - 1 ||
-                            Boolean(imageActionId) ||
-                            !image.publicId
-                          }
-                          aria-label={`Move image ${index + 1} later`}
-                          title="Move later"
-                          className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <ChevronDown className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleSetPrimaryImage(image.publicId)
-                          }
-                          disabled={
-                            image.isPrimary ||
-                            Boolean(imageActionId) ||
-                            !image.publicId
-                          }
-                          className="inline-flex items-center gap-1 rounded-md border border-[#C6A15B]/40 px-2.5 py-2 text-xs font-medium text-[#967337] hover:bg-[#C6A15B]/10 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {imageActionId === image.publicId ? (
-                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Star className="h-3.5 w-3.5" />
-                          )}
-                          {image.isPrimary ? "Primary" : "Set primary"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteImage(image.publicId)}
-                          disabled={Boolean(imageActionId) || !image.publicId}
-                          aria-label={`Delete image ${index + 1}`}
-                          title="Delete image"
-                          className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {imageActionId === image.publicId ? (
-                            <LoaderCircle className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
-                        </button>
+                        {canManageImageControls && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleReorderImage(index, "up")
+                              }
+                              disabled={
+                                index === 0 ||
+                                Boolean(imageActionId) ||
+                                !image.publicId
+                              }
+                              aria-label={`Move image ${index + 1} earlier`}
+                              title="Move earlier"
+                              className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <ChevronUp className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleReorderImage(index, "down")
+                              }
+                              disabled={
+                                index === images.length - 1 ||
+                                Boolean(imageActionId) ||
+                                !image.publicId
+                              }
+                              aria-label={`Move image ${index + 1} later`}
+                              title="Move later"
+                              className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
+                            >
+                              <ChevronDown className="h-4 w-4" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleSetPrimaryImage(image.publicId)
+                              }
+                              disabled={
+                                image.isPrimary ||
+                                Boolean(imageActionId) ||
+                                !image.publicId
+                              }
+                              className="inline-flex items-center gap-1 rounded-md border border-[#C6A15B]/40 px-2.5 py-2 text-xs font-medium text-[#967337] hover:bg-[#C6A15B]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {imageActionId === image.publicId ? (
+                                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Star className="h-3.5 w-3.5" />
+                              )}
+                              {image.isPrimary ? "Primary" : "Set primary"}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void handleDeleteImage(image.publicId)
+                              }
+                              disabled={
+                                Boolean(imageActionId) || !image.publicId
+                              }
+                              aria-label={`Delete image ${index + 1}`}
+                              title="Delete image"
+                              className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              {imageActionId === image.publicId ? (
+                                <LoaderCircle className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <Trash2 className="h-4 w-4" />
+                              )}
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

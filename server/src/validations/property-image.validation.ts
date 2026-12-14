@@ -25,5 +25,15 @@ export const reorderPropertyImagesSchema = z.object({
         new Set(images.map((image) => image.order)).size ===
         images.length,
       "Duplicate image order values are not allowed.",
+    )
+    .refine(
+      (images) => {
+        const orders = images
+          .map((image) => image.order)
+          .sort((a, b) => a - b);
+
+        return orders.every((order, index) => order === index);
+      },
+      "Image order values must be consecutive, starting from 0.",
     ),
 });

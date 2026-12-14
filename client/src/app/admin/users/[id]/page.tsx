@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -51,32 +51,10 @@ export default function TeamMemberDetailsPage() {
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [error, setError] = useState("");
   const [statusError, setStatusError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const loadTeamMember = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getTeamMemberById(memberId);
-      const user = response.data.user;
-
-      setMember(user);
-      setFormData({
-        name: user.name,
-        email: user.email,
-        phone: user.phone || "",
-      });
-    } catch (err: unknown) {
-      const message = axios.isAxiosError(err)
-        ? err.response?.data?.message ||
-          "Unable to load team member details."
-        : "Unable to load team member details.";
-
-      setError(message);
-    } finally {
-      setLoading(false);
-    }
-  }, [memberId]);
+  const savingRef = useRef(false);
+  const statusUpdatingRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -96,6 +74,7 @@ export default function TeamMemberDetailsPage() {
           phone: user.phone || "",
         });
         setError("");
+        setStatusError("");
       } catch (err: unknown) {
         if (!active) return;
 
@@ -106,7 +85,9 @@ export default function TeamMemberDetailsPage() {
 
         setError(message);
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     };
 
@@ -115,7 +96,13 @@ export default function TeamMemberDetailsPage() {
     return () => {
       active = false;
     };
-  }, [memberId]);
+  }, [memberId, reloadKey]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError("");
+    setReloadKey((previous) => previous + 1);
+  };
 
   const handleChange = (
     field: keyof typeof formData,
@@ -125,13 +112,16 @@ export default function TeamMemberDetailsPage() {
       ...previous,
       [field]: value,
     }));
+
     setError("");
   };
 
-  const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSave = async (
+    event: React.FormEvent<HTMLFormElement>,
+  ) => {
     event.preventDefault();
 
-    if (!member) return;
+    if (!member || savingRef.current) return;
 
     const name = formData.name.trim();
     const email = formData.email.trim().toLowerCase();
@@ -139,6 +129,11 @@ export default function TeamMemberDetailsPage() {
 
     if (name.length < 2) {
       setError("Name must contain at least 2 characters.");
+      return;
+    }
+
+    if (name.length > 100) {
+      setError("Name cannot exceed 100 characters.");
       return;
     }
 
@@ -158,6 +153,8 @@ export default function TeamMemberDetailsPage() {
       phone: phone || null,
     };
 
+    savingRef.current = true;
+
     try {
       setSaving(true);
       setError("");
@@ -166,9 +163,7 @@ export default function TeamMemberDetailsPage() {
       const updatedUser = response.data.user;
 
       setMember((previous) =>
-        previous
-          ? { ...previous, ...updatedUser }
-          : updatedUser,
+        previous ? { ...previous, ...updatedUser } : updatedUser,
       );
 
       setFormData({
@@ -187,12 +182,13 @@ export default function TeamMemberDetailsPage() {
       setError(message);
       toast.error(message);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleStatusChange = async () => {
-    if (!member || statusUpdating) return;
+    if (!member || statusUpdatingRef.current) return;
 
     const action = member.isActive ? "deactivate" : "activate";
 
@@ -201,6 +197,8 @@ export default function TeamMemberDetailsPage() {
     );
 
     if (!confirmed) return;
+
+    statusUpdatingRef.current = true;
 
     try {
       setStatusUpdating(true);
@@ -228,6 +226,7 @@ export default function TeamMemberDetailsPage() {
       setStatusError(message);
       toast.error(message);
     } finally {
+      statusUpdatingRef.current = false;
       setStatusUpdating(false);
     }
   };
@@ -237,7 +236,9 @@ export default function TeamMemberDetailsPage() {
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) return "Not available";
+    if (Number.isNaN(date.getTime())) {
+      return "Not available";
+    }
 
     return new Intl.DateTimeFormat("en-IN", {
       day: "2-digit",
@@ -251,12 +252,24 @@ export default function TeamMemberDetailsPage() {
   const inputClass =
     "mt-2 w-full rounded-xl border border-[#DEDCD3] bg-white px-4 py-3 text-sm text-[#252B27] outline-none transition placeholder:text-[#A4A39B] focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10";
 
+  const focusClass =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2";
+
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
+      <div
+        className="flex min-h-[60vh] items-center justify-center"
+        role="status"
+        aria-live="polite"
+      >
         <div className="flex items-center gap-3 text-[#123C32]">
-          <LoaderCircle className="h-6 w-6 animate-spin" />
-          <span className="text-sm">Loading team member details...</span>
+          <LoaderCircle
+            className="h-6 w-6 animate-spin"
+            aria-hidden="true"
+          />
+          <span className="text-sm">
+            Loading team member details...
+          </span>
         </div>
       </div>
     );
@@ -266,27 +279,38 @@ export default function TeamMemberDetailsPage() {
     return (
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
         <div className="rounded-2xl border border-red-200 bg-white p-8 text-center">
-          <AlertCircle className="mx-auto h-10 w-10 text-red-500" />
+          <AlertCircle
+            className="mx-auto h-10 w-10 text-red-500"
+            aria-hidden="true"
+          />
+
           <h2 className="mt-4 text-lg font-semibold text-[#252B27]">
             Unable to load team member
           </h2>
-          <p className="mt-2 text-sm text-[#737970]">{error}</p>
 
-          <div className="mt-6 flex justify-center gap-3">
+          <p
+            className="mt-2 text-sm text-[#737970]"
+            role="alert"
+            aria-live="assertive"
+          >
+            {error}
+          </p>
+
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <button
               type="button"
               onClick={() => router.push("/admin/users")}
-              className="rounded-xl border border-[#DEDCD3] px-5 py-3 text-sm font-medium text-[#555E56]"
+              className={`rounded-xl border border-[#DEDCD3] px-5 py-3 text-sm font-medium text-[#555E56] ${focusClass}`}
             >
               Back to Team Members
             </button>
 
             <button
               type="button"
-              onClick={() => void loadTeamMember()}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#123C32] px-5 py-3 text-sm font-medium text-white"
+              onClick={handleRetry}
+              className={`inline-flex items-center gap-2 rounded-xl bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1A5143] ${focusClass}`}
             >
-              <RefreshCw size={16} />
+              <RefreshCw size={16} aria-hidden="true" />
               Retry
             </button>
           </div>
@@ -301,22 +325,23 @@ export default function TeamMemberDetailsPage() {
     <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-10">
       <Link
         href="/admin/users"
-        className="inline-flex items-center gap-2 text-sm font-medium text-[#64736B] transition hover:text-[#123C32]"
+        className={`inline-flex items-center gap-2 text-sm font-medium text-[#64736B] transition hover:text-[#123C32] ${focusClass}`}
       >
-        <ArrowLeft size={17} />
+        <ArrowLeft size={17} aria-hidden="true" />
         Back to Team Members
       </Link>
 
       <div className="mt-6 flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div className="flex items-center gap-4">
           <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E7EEE8] text-[#123C32]">
-            <UserRound size={27} />
+            <UserRound size={27} aria-hidden="true" />
           </div>
 
           <div>
             <h1 className="font-serif text-2xl font-semibold text-[#123C32] sm:text-3xl">
               Team Member Details
             </h1>
+
             <p className="mt-1 text-sm text-[#788078]">
               View and manage this team member account.
             </p>
@@ -329,11 +354,15 @@ export default function TeamMemberDetailsPage() {
               ? "bg-[#E7EEE8] text-[#246044]"
               : "bg-[#FCE9E7] text-[#A33D35]"
           }`}
+          aria-label={
+            member.isActive ? "Active account" : "Inactive account"
+          }
         >
           <span
             className={`h-2 w-2 rounded-full ${
               member.isActive ? "bg-[#39845B]" : "bg-[#C65B50]"
             }`}
+            aria-hidden="true"
           />
           {member.isActive ? "Active Account" : "Inactive Account"}
         </span>
@@ -347,6 +376,7 @@ export default function TeamMemberDetailsPage() {
                 <h2 className="text-base font-semibold text-[#252B27]">
                   Personal Information
                 </h2>
+
                 <p className="mt-1 text-sm text-[#858A82]">
                   Update the team member&apos;s contact information.
                 </p>
@@ -354,12 +384,18 @@ export default function TeamMemberDetailsPage() {
 
               <div className="grid grid-cols-1 gap-6 px-6 py-7 sm:grid-cols-2 sm:px-8">
                 <div>
-                  <label htmlFor="name" className="text-sm font-medium text-[#343B35]">
+                  <label
+                    htmlFor="name"
+                    className="text-sm font-medium text-[#343B35]"
+                  >
                     Full Name
                   </label>
+
                   <input
                     id="name"
+                    name="name"
                     type="text"
+                    autoComplete="name"
                     required
                     minLength={2}
                     maxLength={100}
@@ -372,12 +408,18 @@ export default function TeamMemberDetailsPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="email" className="text-sm font-medium text-[#343B35]">
+                  <label
+                    htmlFor="email"
+                    className="text-sm font-medium text-[#343B35]"
+                  >
                     Email Address
                   </label>
+
                   <input
                     id="email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     required
                     maxLength={254}
                     value={formData.email}
@@ -389,12 +431,18 @@ export default function TeamMemberDetailsPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="phone" className="text-sm font-medium text-[#343B35]">
+                  <label
+                    htmlFor="phone"
+                    className="text-sm font-medium text-[#343B35]"
+                  >
                     Phone Number
                   </label>
+
                   <input
                     id="phone"
+                    name="phone"
                     type="tel"
+                    autoComplete="tel"
                     maxLength={20}
                     value={formData.phone}
                     onChange={(event) =>
@@ -405,9 +453,13 @@ export default function TeamMemberDetailsPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="role" className="text-sm font-medium text-[#343B35]">
+                  <label
+                    htmlFor="role"
+                    className="text-sm font-medium text-[#343B35]"
+                  >
                     Team Role
                   </label>
+
                   <input
                     id="role"
                     type="text"
@@ -415,6 +467,7 @@ export default function TeamMemberDetailsPage() {
                     value={member.role === "staff" ? "Staff" : "Agent"}
                     className={`${inputClass} cursor-not-allowed bg-[#F7F5EF]`}
                   />
+
                   <p className="mt-2 text-xs text-[#858A82]">
                     Role cannot be changed from this page.
                   </p>
@@ -422,8 +475,16 @@ export default function TeamMemberDetailsPage() {
               </div>
 
               {error && (
-                <div className="mx-6 mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-8">
-                  <AlertCircle size={18} className="mt-0.5 shrink-0" />
+                <div
+                  className="mx-6 mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:mx-8"
+                  role="alert"
+                  aria-live="assertive"
+                >
+                  <AlertCircle
+                    size={18}
+                    className="mt-0.5 shrink-0"
+                    aria-hidden="true"
+                  />
                   <p>{error}</p>
                 </div>
               )}
@@ -432,16 +493,20 @@ export default function TeamMemberDetailsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1A5143] disabled:cursor-not-allowed disabled:opacity-60"
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1A5143] disabled:cursor-not-allowed disabled:opacity-60 ${focusClass}`}
                 >
                   {saving ? (
                     <>
-                      <LoaderCircle size={17} className="animate-spin" />
+                      <LoaderCircle
+                        size={17}
+                        className="animate-spin"
+                        aria-hidden="true"
+                      />
                       Saving Changes...
                     </>
                   ) : (
                     <>
-                      <Save size={17} />
+                      <Save size={17} aria-hidden="true" />
                       Save Changes
                     </>
                   )}
@@ -457,9 +522,16 @@ export default function TeamMemberDetailsPage() {
 
             <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
               <div className="flex items-start gap-3">
-                <CalendarDays className="mt-1 text-[#A1844E]" size={19} />
+                <CalendarDays
+                  className="mt-1 text-[#A1844E]"
+                  size={19}
+                  aria-hidden="true"
+                />
+
                 <div>
-                  <p className="text-xs text-[#858A82]">Account Created</p>
+                  <p className="text-xs text-[#858A82]">
+                    Account Created
+                  </p>
                   <p className="mt-1 text-sm font-medium text-[#343B35]">
                     {formatDate(member.createdAt)}
                   </p>
@@ -467,9 +539,16 @@ export default function TeamMemberDetailsPage() {
               </div>
 
               <div className="flex items-start gap-3">
-                <Clock className="mt-1 text-[#A1844E]" size={19} />
+                <Clock
+                  className="mt-1 text-[#A1844E]"
+                  size={19}
+                  aria-hidden="true"
+                />
+
                 <div>
-                  <p className="text-xs text-[#858A82]">Last Login</p>
+                  <p className="text-xs text-[#858A82]">
+                    Last Login
+                  </p>
                   <p className="mt-1 text-sm font-medium text-[#343B35]">
                     {formatDate(member.lastLoginAt)}
                   </p>
@@ -477,7 +556,12 @@ export default function TeamMemberDetailsPage() {
               </div>
 
               <div className="flex items-start gap-3">
-                <Mail className="mt-1 text-[#A1844E]" size={19} />
+                <Mail
+                  className="mt-1 text-[#A1844E]"
+                  size={19}
+                  aria-hidden="true"
+                />
+
                 <div>
                   <p className="text-xs text-[#858A82]">Email</p>
                   <p className="mt-1 break-all text-sm font-medium text-[#343B35]">
@@ -487,7 +571,12 @@ export default function TeamMemberDetailsPage() {
               </div>
 
               <div className="flex items-start gap-3">
-                <Phone className="mt-1 text-[#A1844E]" size={19} />
+                <Phone
+                  className="mt-1 text-[#A1844E]"
+                  size={19}
+                  aria-hidden="true"
+                />
+
                 <div>
                   <p className="text-xs text-[#858A82]">Phone</p>
                   <p className="mt-1 text-sm font-medium text-[#343B35]">
@@ -502,7 +591,12 @@ export default function TeamMemberDetailsPage() {
         <div className="space-y-6">
           <div className="rounded-2xl border border-[#E7E4DA] bg-white p-6 shadow-sm">
             <div className="flex items-center gap-3">
-              <ShieldCheck size={21} className="text-[#A1844E]" />
+              <ShieldCheck
+                size={21}
+                className="text-[#A1844E]"
+                aria-hidden="true"
+              />
+
               <h2 className="text-base font-semibold text-[#252B27]">
                 Account Status
               </h2>
@@ -515,7 +609,11 @@ export default function TeamMemberDetailsPage() {
             </p>
 
             {statusError && (
-              <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+              <div
+                className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700"
+                role="alert"
+                aria-live="assertive"
+              >
                 {statusError}
               </div>
             )}
@@ -524,19 +622,24 @@ export default function TeamMemberDetailsPage() {
               type="button"
               onClick={() => void handleStatusChange()}
               disabled={statusUpdating}
-              className={`mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+              className={`mt-6 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${focusClass} ${
                 member.isActive
                   ? "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
                   : "bg-[#123C32] text-white hover:bg-[#1A5143]"
               }`}
             >
               {statusUpdating ? (
-                <LoaderCircle size={17} className="animate-spin" />
+                <LoaderCircle
+                  size={17}
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
               ) : member.isActive ? (
-                <UserRoundX size={17} />
+                <UserRoundX size={17} aria-hidden="true" />
               ) : (
-                <UserRoundCheck size={17} />
+                <UserRoundCheck size={17} aria-hidden="true" />
               )}
+
               {statusUpdating
                 ? "Updating..."
                 : member.isActive
@@ -547,8 +650,11 @@ export default function TeamMemberDetailsPage() {
 
           <div className="rounded-2xl border border-[#E7E4DA] bg-[#F7F5EF] p-6">
             <div className="flex items-center gap-3 text-[#123C32]">
-              <CheckCircle2 size={20} />
-              <h2 className="text-sm font-semibold">Access Information</h2>
+              <CheckCircle2 size={20} aria-hidden="true" />
+
+              <h2 className="text-sm font-semibold">
+                Access Information
+              </h2>
             </div>
 
             <p className="mt-3 text-xs leading-6 text-[#737970]">

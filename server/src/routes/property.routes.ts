@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 
 import {
@@ -41,13 +42,13 @@ router.post(
 
 router.patch(
   "/:id/images/primary",
-  authorize("admin", "staff", "agent"),
+  authorize("admin", "staff"),
   setPrimaryPropertyImage,
 );
 
 router.patch(
   "/:id/images/reorder",
-  authorize("admin", "staff", "agent"),
+  authorize("admin", "staff"),
   reorderPropertyImages,
 );
 
@@ -59,7 +60,7 @@ router.delete("/:id", authorize("admin"), deleteProperty);
 
 router.delete(
   "/:id/images",
-  authorize("admin", "staff", "agent"),
+  authorize("admin", "staff"),
   deletePropertyImageById,
 );
 

@@ -1,14 +1,8 @@
-
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  LoaderCircle,
-  Save,
-  AlertCircle,
-} from "lucide-react";
+import { ArrowLeft, LoaderCircle, Save, AlertCircle } from "lucide-react";
 import { isAxiosError } from "axios";
 
 import api from "@/lib/axios";
@@ -136,14 +130,21 @@ const sectionClass =
 
 const parseOptionalNumber = (value: string): number | undefined => {
   if (value.trim() === "") return undefined;
+
   const parsed = Number(value);
+
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
 const getErrorMessage = (error: unknown): string => {
   if (isAxiosError(error)) {
     const message = error.response?.data?.message;
+
     if (typeof message === "string") return message;
+  }
+
+  if (error instanceof Error) {
+    return error.message;
   }
 
   return "Unable to create property. Please try again.";
@@ -157,7 +158,9 @@ export default function NewPropertyPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const canCreate = user?.role === "admin" || user?.role === "staff";
+  const submissionInProgress = useRef(false);
+
+  const canCreate = user?.role === "admin";
 
   useEffect(() => {
     if (!authLoading && user && !canCreate) {
@@ -180,9 +183,7 @@ export default function NewPropertyPage() {
     setError("");
   };
 
-  const handleCheckboxChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleCheckboxChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = event.target;
 
     setForm((current) => ({
@@ -193,30 +194,111 @@ export default function NewPropertyPage() {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (submissionInProgress.current) return;
+
     setError("");
 
-    const amount = Number(form.priceAmount);
+    const title = form.title.trim();
+    const description = form.description.trim();
+    const address = form.address.trim();
+    const locality = form.locality.trim();
+    const city = form.city.trim();
+    const state = form.state.trim();
+    const country = form.country.trim();
+    const postalCode = form.postalCode.trim();
 
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setError("Please enter a valid property price.");
+    // Basic information validation
+    if (title.length < 5 || title.length > 150) {
+      setError("Property title must contain between 5 and 150 characters.");
       return;
     }
 
-    if (form.currency.trim().length !== 3) {
+    if (description.length < 20 || description.length > 10000) {
+      setError("Description must contain between 20 and 10,000 characters.");
+      return;
+    }
+
+    // Pricing validation
+    const amount = Number(form.priceAmount);
+
+    if (
+      form.priceAmount.trim() === "" ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      setError("Please enter a valid property price greater than zero.");
+      return;
+    }
+
+    if (!/^[A-Za-z]{3}$/.test(form.currency.trim())) {
       setError("Currency must be a valid three-letter code, such as INR.");
       return;
     }
 
-    const latitude = parseOptionalNumber(form.latitude);
-    const longitude = parseOptionalNumber(form.longitude);
-
-    if (
-      (form.latitude.trim() !== "" && latitude === undefined) ||
-      (form.longitude.trim() !== "" && longitude === undefined)
-    ) {
-      setError("Please enter valid latitude and longitude values.");
+    // Location validation
+    if (address.length < 5 || address.length > 300) {
+      setError("Address must contain between 5 and 300 characters.");
       return;
     }
+
+    const locationFields = [
+      { value: locality, label: "Locality" },
+      { value: city, label: "City" },
+      { value: state, label: "State" },
+      { value: country, label: "Country" },
+    ];
+
+    for (const field of locationFields) {
+      if (field.value.length < 2 || field.value.length > 100) {
+        setError(`${field.label} must contain between 2 and 100 characters.`);
+        return;
+      }
+    }
+
+    if (postalCode.length > 12) {
+      setError("Postal code cannot exceed 12 characters.");
+      return;
+    }
+
+    // Validate optional numeric fields without silently dropping invalid input.
+    const optionalNumberFields = [
+      { name: "Latitude", value: form.latitude },
+      { name: "Longitude", value: form.longitude },
+      { name: "Carpet area", value: form.carpetArea },
+      { name: "Built-up area", value: form.builtUpArea },
+      { name: "Super built-up area", value: form.superBuiltUpArea },
+      { name: "Plot area", value: form.plotArea },
+      { name: "Bedrooms", value: form.bedrooms },
+      { name: "Bathrooms", value: form.bathrooms },
+      { name: "Balconies", value: form.balconies },
+      { name: "Floor number", value: form.floorNumber },
+      { name: "Total floors", value: form.totalFloors },
+      { name: "Parking spaces", value: form.parkingSpaces },
+    ];
+
+    const numericValues: Record<string, number | undefined> = {};
+
+    for (const field of optionalNumberFields) {
+      const value = field.value.trim();
+
+      if (value === "") {
+        numericValues[field.name] = undefined;
+        continue;
+      }
+
+      const parsed = parseOptionalNumber(value);
+
+      if (parsed === undefined) {
+        setError(`Please enter a valid number for ${field.name}.`);
+        return;
+      }
+
+      numericValues[field.name] = parsed;
+    }
+
+    const latitude = numericValues.Latitude;
+    const longitude = numericValues.Longitude;
 
     if (
       (latitude !== undefined && (latitude < -90 || latitude > 90)) ||
@@ -226,6 +308,43 @@ export default function NewPropertyPage() {
       return;
     }
 
+    const areaFields = [
+      { name: "Carpet area", value: numericValues["Carpet area"] },
+      { name: "Built-up area", value: numericValues["Built-up area"] },
+      {
+        name: "Super built-up area",
+        value: numericValues["Super built-up area"],
+      },
+      { name: "Plot area", value: numericValues["Plot area"] },
+    ];
+
+    for (const field of areaFields) {
+      if (field.value !== undefined && field.value <= 0) {
+        setError(`${field.name} must be greater than zero.`);
+        return;
+      }
+    }
+
+    const integerFields = [
+      { name: "Bedrooms", value: numericValues.Bedrooms },
+      { name: "Bathrooms", value: numericValues.Bathrooms },
+      { name: "Balconies", value: numericValues.Balconies },
+      { name: "Floor number", value: numericValues["Floor number"] },
+      { name: "Total floors", value: numericValues["Total floors"] },
+      { name: "Parking spaces", value: numericValues["Parking spaces"] },
+    ];
+
+    for (const field of integerFields) {
+      if (
+        field.value !== undefined &&
+        (!Number.isInteger(field.value) || field.value < 0)
+      ) {
+        setError(`${field.name} must be a non-negative whole number.`);
+        return;
+      }
+    }
+
+    // Amenities validation
     const amenities = form.amenities
       .split("\n")
       .map((item) => item.trim())
@@ -236,9 +355,14 @@ export default function NewPropertyPage() {
       return;
     }
 
+    if (amenities.some((item) => item.length > 100)) {
+      setError("Each amenity must not exceed 100 characters.");
+      return;
+    }
+
     const payload = {
-      title: form.title.trim(),
-      description: form.description.trim(),
+      title,
+      description,
       purpose: form.purpose,
       category: form.category,
       propertyType: form.propertyType,
@@ -251,53 +375,51 @@ export default function NewPropertyPage() {
       },
 
       location: {
-        address: form.address.trim(),
-        locality: form.locality.trim(),
-        city: form.city.trim(),
-        state: form.state.trim(),
-        country: form.country.trim(),
-        ...(form.postalCode.trim()
-          ? { postalCode: form.postalCode.trim() }
-          : {}),
+        address,
+        locality,
+        city,
+        state,
+        country,
+        ...(postalCode ? { postalCode } : {}),
         ...(latitude !== undefined ? { latitude } : {}),
         ...(longitude !== undefined ? { longitude } : {}),
       },
 
       area: {
-        ...(parseOptionalNumber(form.carpetArea) !== undefined
-          ? { carpetArea: Number(form.carpetArea) }
+        ...(numericValues["Carpet area"] !== undefined
+          ? { carpetArea: numericValues["Carpet area"] }
           : {}),
-        ...(parseOptionalNumber(form.builtUpArea) !== undefined
-          ? { builtUpArea: Number(form.builtUpArea) }
+        ...(numericValues["Built-up area"] !== undefined
+          ? { builtUpArea: numericValues["Built-up area"] }
           : {}),
-        ...(parseOptionalNumber(form.superBuiltUpArea) !== undefined
-          ? { superBuiltUpArea: Number(form.superBuiltUpArea) }
+        ...(numericValues["Super built-up area"] !== undefined
+          ? { superBuiltUpArea: numericValues["Super built-up area"] }
           : {}),
-        ...(parseOptionalNumber(form.plotArea) !== undefined
-          ? { plotArea: Number(form.plotArea) }
+        ...(numericValues["Plot area"] !== undefined
+          ? { plotArea: numericValues["Plot area"] }
           : {}),
         unit: form.areaUnit,
       },
 
-      ...(parseOptionalNumber(form.bedrooms) !== undefined
-        ? { bedrooms: Number(form.bedrooms) }
+      ...(numericValues.Bedrooms !== undefined
+        ? { bedrooms: numericValues.Bedrooms }
         : {}),
-      ...(parseOptionalNumber(form.bathrooms) !== undefined
-        ? { bathrooms: Number(form.bathrooms) }
+      ...(numericValues.Bathrooms !== undefined
+        ? { bathrooms: numericValues.Bathrooms }
         : {}),
-      ...(parseOptionalNumber(form.balconies) !== undefined
-        ? { balconies: Number(form.balconies) }
+      ...(numericValues.Balconies !== undefined
+        ? { balconies: numericValues.Balconies }
         : {}),
       ...(form.furnishing ? { furnishing: form.furnishing } : {}),
       ...(form.facing ? { facing: form.facing } : {}),
-      ...(parseOptionalNumber(form.floorNumber) !== undefined
-        ? { floorNumber: Number(form.floorNumber) }
+      ...(numericValues["Floor number"] !== undefined
+        ? { floorNumber: numericValues["Floor number"] }
         : {}),
-      ...(parseOptionalNumber(form.totalFloors) !== undefined
-        ? { totalFloors: Number(form.totalFloors) }
+      ...(numericValues["Total floors"] !== undefined
+        ? { totalFloors: numericValues["Total floors"] }
         : {}),
-      ...(parseOptionalNumber(form.parkingSpaces) !== undefined
-        ? { parkingSpaces: Number(form.parkingSpaces) }
+      ...(numericValues["Parking spaces"] !== undefined
+        ? { parkingSpaces: numericValues["Parking spaces"] }
         : {}),
 
       amenities,
@@ -305,6 +427,7 @@ export default function NewPropertyPage() {
     };
 
     try {
+      submissionInProgress.current = true;
       setSaving(true);
 
       const response = await api.post("/properties", payload);
@@ -319,6 +442,7 @@ export default function NewPropertyPage() {
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
+      submissionInProgress.current = false;
       setSaving(false);
     }
   };
@@ -337,9 +461,9 @@ export default function NewPropertyPage() {
         <button
           type="button"
           onClick={() => router.push("/admin/properties")}
-          className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32]"
+          className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to Properties
         </button>
 
@@ -347,9 +471,7 @@ export default function NewPropertyPage() {
           Property Management
         </p>
 
-        <h1 className="font-serif text-3xl text-[#123C32]">
-          Add New Property
-        </h1>
+        <h1 className="font-serif text-3xl text-[#123C32]">Add New Property</h1>
 
         <p className="mt-2 text-sm text-gray-500">
           Enter the property details to create a new draft listing.
@@ -364,9 +486,10 @@ export default function NewPropertyPage() {
       {error && (
         <div
           role="alert"
+          aria-live="assertive"
           className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
-          <AlertCircle className="h-5 w-5 shrink-0" />
+          <AlertCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
           {error}
         </div>
       )}
@@ -413,8 +536,16 @@ export default function NewPropertyPage() {
 
             <div className="grid gap-5 sm:grid-cols-3">
               <div>
-                <label htmlFor="purpose" className={labelClass}>Purpose *</label>
-                <select id="purpose" name="purpose" value={form.purpose} onChange={handleChange} className={inputClass}>
+                <label htmlFor="purpose" className={labelClass}>
+                  Purpose *
+                </label>
+                <select
+                  id="purpose"
+                  name="purpose"
+                  value={form.purpose}
+                  onChange={handleChange}
+                  className={inputClass}
+                >
                   <option value="sale">For Sale</option>
                   <option value="rent">For Rent</option>
                   <option value="lease">For Lease</option>
@@ -422,8 +553,16 @@ export default function NewPropertyPage() {
               </div>
 
               <div>
-                <label htmlFor="category" className={labelClass}>Category *</label>
-                <select id="category" name="category" value={form.category} onChange={handleChange} className={inputClass}>
+                <label htmlFor="category" className={labelClass}>
+                  Category *
+                </label>
+                <select
+                  id="category"
+                  name="category"
+                  value={form.category}
+                  onChange={handleChange}
+                  className={inputClass}
+                >
                   <option value="residential">Residential</option>
                   <option value="commercial">Commercial</option>
                   <option value="plot">Plot</option>
@@ -431,10 +570,20 @@ export default function NewPropertyPage() {
               </div>
 
               <div>
-                <label htmlFor="propertyType" className={labelClass}>Property Type *</label>
-                <select id="propertyType" name="propertyType" value={form.propertyType} onChange={handleChange} className={inputClass}>
+                <label htmlFor="propertyType" className={labelClass}>
+                  Property Type *
+                </label>
+                <select
+                  id="propertyType"
+                  name="propertyType"
+                  value={form.propertyType}
+                  onChange={handleChange}
+                  className={inputClass}
+                >
                   {propertyTypes.map((type) => (
-                    <option key={type.value} value={type.value}>{type.label}</option>
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -449,18 +598,50 @@ export default function NewPropertyPage() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label htmlFor="priceAmount" className={labelClass}>Price Amount *</label>
-              <input id="priceAmount" name="priceAmount" type="number" min="0.01" step="0.01" value={form.priceAmount} onChange={handleChange} required className={inputClass} />
+              <label htmlFor="priceAmount" className={labelClass}>
+                Price Amount *
+              </label>
+              <input
+                id="priceAmount"
+                name="priceAmount"
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.priceAmount}
+                onChange={handleChange}
+                required
+                className={inputClass}
+              />
             </div>
 
             <div>
-              <label htmlFor="currency" className={labelClass}>Currency *</label>
-              <input id="currency" name="currency" value={form.currency} onChange={handleChange} minLength={3} maxLength={3} required className={inputClass} />
+              <label htmlFor="currency" className={labelClass}>
+                Currency *
+              </label>
+              <input
+                id="currency"
+                name="currency"
+                value={form.currency}
+                onChange={handleChange}
+                minLength={3}
+                maxLength={3}
+                pattern="[A-Za-z]{3}"
+                required
+                className={inputClass}
+              />
             </div>
 
             <div>
-              <label htmlFor="priceFrequency" className={labelClass}>Price Frequency *</label>
-              <select id="priceFrequency" name="priceFrequency" value={form.priceFrequency} onChange={handleChange} className={inputClass}>
+              <label htmlFor="priceFrequency" className={labelClass}>
+                Price Frequency *
+              </label>
+              <select
+                id="priceFrequency"
+                name="priceFrequency"
+                value={form.priceFrequency}
+                onChange={handleChange}
+                className={inputClass}
+              >
                 <option value="one_time">One Time</option>
                 <option value="monthly">Monthly</option>
                 <option value="yearly">Yearly</option>
@@ -469,7 +650,13 @@ export default function NewPropertyPage() {
 
             <div className="flex items-center pt-7">
               <label className="flex items-center gap-3 text-sm text-[#252B27]">
-                <input type="checkbox" name="negotiable" checked={form.negotiable} onChange={handleCheckboxChange} className="h-4 w-4 accent-[#123C32]" />
+                <input
+                  type="checkbox"
+                  name="negotiable"
+                  checked={form.negotiable}
+                  onChange={handleCheckboxChange}
+                  className="h-4 w-4 accent-[#123C32]"
+                />
                 Price is negotiable
               </label>
             </div>
@@ -483,21 +670,37 @@ export default function NewPropertyPage() {
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label htmlFor="address" className={labelClass}>Address *</label>
-              <input id="address" name="address" value={form.address} onChange={handleChange} required minLength={5} maxLength={300} className={inputClass} />
+              <label htmlFor="address" className={labelClass}>
+                Address *
+              </label>
+              <input
+                id="address"
+                name="address"
+                value={form.address}
+                onChange={handleChange}
+                required
+                minLength={5}
+                maxLength={300}
+                className={inputClass}
+              />
             </div>
 
-            {([
-              ["locality", "Locality", true],
-              ["city", "City", true],
-              ["state", "State", true],
-              ["country", "Country", true],
-              ["postalCode", "Postal Code", false],
-              ["latitude", "Latitude", false],
-              ["longitude", "Longitude", false],
-            ] as const).map(([name, label, required]) => (
+            {(
+              [
+                ["locality", "Locality", true],
+                ["city", "City", true],
+                ["state", "State", true],
+                ["country", "Country", true],
+                ["postalCode", "Postal Code", false],
+                ["latitude", "Latitude", false],
+                ["longitude", "Longitude", false],
+              ] as const
+            ).map(([name, label, required]) => (
               <div key={name}>
-                <label htmlFor={name} className={labelClass}>{label}{required ? " *" : ""}</label>
+                <label htmlFor={name} className={labelClass}>
+                  {label}
+                  {required ? " *" : ""}
+                </label>
                 <input
                   id={name}
                   name={name}
@@ -505,11 +708,40 @@ export default function NewPropertyPage() {
                   onChange={handleChange}
                   required={required}
                   minLength={required ? 2 : undefined}
-                  maxLength={name === "postalCode" ? 12 : undefined}
-                  type={name === "latitude" || name === "longitude" ? "number" : "text"}
-                  step={name === "latitude" || name === "longitude" ? "any" : undefined}
-                  min={name === "latitude" ? -90 : name === "longitude" ? -180 : undefined}
-                  max={name === "latitude" ? 90 : name === "longitude" ? 180 : undefined}
+                  maxLength={
+                    name === "postalCode"
+                      ? 12
+                      : name === "locality" ||
+                          name === "city" ||
+                          name === "state" ||
+                          name === "country"
+                        ? 100
+                        : undefined
+                  }
+                  type={
+                    name === "latitude" || name === "longitude"
+                      ? "number"
+                      : "text"
+                  }
+                  step={
+                    name === "latitude" || name === "longitude"
+                      ? "any"
+                      : undefined
+                  }
+                  min={
+                    name === "latitude"
+                      ? -90
+                      : name === "longitude"
+                        ? -180
+                        : undefined
+                  }
+                  max={
+                    name === "latitude"
+                      ? 90
+                      : name === "longitude"
+                        ? 180
+                        : undefined
+                  }
                   className={inputClass}
                 />
               </div>
@@ -518,26 +750,49 @@ export default function NewPropertyPage() {
         </section>
 
         <section className={sectionClass}>
-          <h2 className="mb-6 text-lg font-semibold text-[#123C32]">Area Details</h2>
+          <h2 className="mb-6 text-lg font-semibold text-[#123C32]">
+            Area Details
+          </h2>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label htmlFor="areaUnit" className={labelClass}>Measurement Unit</label>
-              <select id="areaUnit" name="areaUnit" value={form.areaUnit} onChange={handleChange} className={inputClass}>
+              <label htmlFor="areaUnit" className={labelClass}>
+                Measurement Unit
+              </label>
+              <select
+                id="areaUnit"
+                name="areaUnit"
+                value={form.areaUnit}
+                onChange={handleChange}
+                className={inputClass}
+              >
                 <option value="sqft">Square Feet (sqft)</option>
                 <option value="sqm">Square Metres (sqm)</option>
               </select>
             </div>
 
-            {([
-              ["carpetArea", "Carpet Area"],
-              ["builtUpArea", "Built-up Area"],
-              ["superBuiltUpArea", "Super Built-up Area"],
-              ["plotArea", "Plot Area"],
-            ] as const).map(([name, label]) => (
+            {(
+              [
+                ["carpetArea", "Carpet Area"],
+                ["builtUpArea", "Built-up Area"],
+                ["superBuiltUpArea", "Super Built-up Area"],
+                ["plotArea", "Plot Area"],
+              ] as const
+            ).map(([name, label]) => (
               <div key={name}>
-                <label htmlFor={name} className={labelClass}>{label}</label>
-                <input id={name} name={name} type="number" min="0.01" step="any" value={form[name]} onChange={handleChange} className={inputClass} />
+                <label htmlFor={name} className={labelClass}>
+                  {label}
+                </label>
+                <input
+                  id={name}
+                  name={name}
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  value={form[name]}
+                  onChange={handleChange}
+                  className={inputClass}
+                />
               </div>
             ))}
           </div>
@@ -549,37 +804,70 @@ export default function NewPropertyPage() {
           </h2>
 
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {([
-              ["bedrooms", "Bedrooms"],
-              ["bathrooms", "Bathrooms"],
-              ["balconies", "Balconies"],
-              ["floorNumber", "Floor Number"],
-              ["totalFloors", "Total Floors"],
-              ["parkingSpaces", "Parking Spaces"],
-            ] as const).map(([name, label]) => (
+            {(
+              [
+                ["bedrooms", "Bedrooms"],
+                ["bathrooms", "Bathrooms"],
+                ["balconies", "Balconies"],
+                ["floorNumber", "Floor Number"],
+                ["totalFloors", "Total Floors"],
+                ["parkingSpaces", "Parking Spaces"],
+              ] as const
+            ).map(([name, label]) => (
               <div key={name}>
-                <label htmlFor={name} className={labelClass}>{label}</label>
-                <input id={name} name={name} type="number" min="0" step="1" value={form[name]} onChange={handleChange} className={inputClass} />
+                <label htmlFor={name} className={labelClass}>
+                  {label}
+                </label>
+                <input
+                  id={name}
+                  name={name}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={form[name]}
+                  onChange={handleChange}
+                  className={inputClass}
+                />
               </div>
             ))}
 
             <div>
-              <label htmlFor="furnishing" className={labelClass}>Furnishing</label>
-              <select id="furnishing" name="furnishing" value={form.furnishing} onChange={handleChange} className={inputClass}>
+              <label htmlFor="furnishing" className={labelClass}>
+                Furnishing
+              </label>
+              <select
+                id="furnishing"
+                name="furnishing"
+                value={form.furnishing}
+                onChange={handleChange}
+                className={inputClass}
+              >
                 <option value="">Not specified</option>
                 {furnishingOptions.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
                 ))}
               </select>
             </div>
 
             <div>
-              <label htmlFor="facing" className={labelClass}>Facing Direction</label>
-              <select id="facing" name="facing" value={form.facing} onChange={handleChange} className={inputClass}>
+              <label htmlFor="facing" className={labelClass}>
+                Facing Direction
+              </label>
+              <select
+                id="facing"
+                name="facing"
+                value={form.facing}
+                onChange={handleChange}
+                className={inputClass}
+              >
                 <option value="">Not specified</option>
                 {facingOptions.map((direction) => (
                   <option key={direction} value={direction}>
-                    {direction.replace("_", " ").replace(/\b\w/g, (char) => char.toUpperCase())}
+                    {direction
+                      .replace("_", " ")
+                      .replace(/\b\w/g, (char) => char.toUpperCase())}
                   </option>
                 ))}
               </select>
@@ -588,9 +876,12 @@ export default function NewPropertyPage() {
         </section>
 
         <section className={sectionClass}>
-          <h2 className="mb-2 text-lg font-semibold text-[#123C32]">Amenities</h2>
+          <h2 className="mb-2 text-lg font-semibold text-[#123C32]">
+            Amenities
+          </h2>
           <p className="mb-5 text-sm text-gray-500">
-            Enter one amenity per line. Maximum 50 amenities.
+            Enter one amenity per line. Maximum 50 amenities, with up to 100
+            characters per amenity.
           </p>
           <textarea
             id="amenities"
@@ -598,14 +889,15 @@ export default function NewPropertyPage() {
             value={form.amenities}
             onChange={handleChange}
             rows={6}
-            maxLength={5000}
             placeholder={"Swimming Pool\nGym\n24/7 Security\nClubhouse"}
             className={inputClass}
           />
         </section>
 
         <section className={sectionClass}>
-          <h2 className="mb-5 text-lg font-semibold text-[#123C32]">Listing Settings</h2>
+          <h2 className="mb-5 text-lg font-semibold text-[#123C32]">
+            Listing Settings
+          </h2>
           <label className="flex items-center gap-3 text-sm text-[#252B27]">
             <input
               type="checkbox"
@@ -622,7 +914,7 @@ export default function NewPropertyPage() {
           <button
             type="button"
             onClick={() => router.push("/admin/properties")}
-            className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+            className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
           >
             Cancel
           </button>
@@ -630,7 +922,7 @@ export default function NewPropertyPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5143] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5143] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (
               <LoaderCircle className="h-5 w-5 animate-spin" />
