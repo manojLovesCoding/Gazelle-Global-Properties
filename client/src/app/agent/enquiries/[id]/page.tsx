@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -21,15 +20,9 @@ import {
   UserRound,
 } from "lucide-react";
 
-import {
-  getEnquiryById,
-  updateEnquiry,
-} from "@/services/enquiry.service";
+import { getEnquiryById, updateEnquiry } from "@/services/enquiry.service";
 
-import type {
-  Enquiry,
-  EnquiryStatus,
-} from "@/types/enquiry";
+import type { Enquiry, EnquiryStatus } from "@/types/enquiry";
 
 const STATUS_STYLES: Record<EnquiryStatus, string> = {
   new: "bg-blue-50 text-blue-700 border-blue-100",
@@ -39,10 +32,7 @@ const STATUS_STYLES: Record<EnquiryStatus, string> = {
   closed: "bg-gray-100 text-gray-600 border-gray-200",
 };
 
-const STATUS_TRANSITIONS: Record<
-  EnquiryStatus,
-  EnquiryStatus[]
-> = {
+const STATUS_TRANSITIONS: Record<EnquiryStatus, EnquiryStatus[]> = {
   new: ["contacted", "closed"],
   contacted: ["qualified", "closed"],
   qualified: ["converted", "closed"],
@@ -87,8 +77,7 @@ export default function AgentEnquiryDetailsPage() {
   const [saveError, setSaveError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
-  const [selectedStatus, setSelectedStatus] =
-    useState<EnquiryStatus>("new");
+  const [selectedStatus, setSelectedStatus] = useState<EnquiryStatus>("new");
 
   const [internalNotes, setInternalNotes] = useState("");
 
@@ -183,21 +172,20 @@ export default function AgentEnquiryDetailsPage() {
     }
   };
 
-  const propertyLocation = [
-    enquiry?.property?.location?.address,
-    enquiry?.property?.location?.locality,
-    enquiry?.property?.location?.city,
-    enquiry?.property?.location?.state,
-    enquiry?.property?.location?.country,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const propertyLocation = enquiry?.property
+    ? [
+        enquiry.property.location?.address,
+        enquiry.property.location?.locality,
+        enquiry.property.location?.city,
+        enquiry.property.location?.state,
+        enquiry.property.location?.country,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   const availableStatuses = enquiry
-    ? [
-        enquiry.status,
-        ...STATUS_TRANSITIONS[enquiry.status],
-      ]
+    ? [enquiry.status, ...STATUS_TRANSITIONS[enquiry.status]]
     : [];
 
   const hasChanges =
@@ -384,7 +372,7 @@ export default function AgentEnquiryDetailsPage() {
             </div>
           </section>
 
-          {/* Property information */}
+          {/* Property / General enquiry information */}
           <section className="overflow-hidden rounded-xl border border-[#123C32]/10 bg-white shadow-sm">
             <div className="flex items-center gap-3 border-b border-gray-100 px-5 py-5 md:px-6">
               <div className="rounded-lg bg-[#F7F5EF] p-2.5">
@@ -393,70 +381,105 @@ export default function AgentEnquiryDetailsPage() {
 
               <div>
                 <h2 className="font-semibold text-[#123C32]">
-                  Property Information
+                  {enquiry.property
+                    ? "Property Information"
+                    : "General Contact"}
                 </h2>
 
                 <p className="mt-1 text-xs text-gray-400">
-                  Property related to this enquiry
+                  {enquiry.property
+                    ? "Property related to this enquiry"
+                    : "General enquiry submitted through the website"}
                 </p>
               </div>
             </div>
 
             <div className="space-y-5 p-5 md:p-6">
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
-                  Property Title
-                </p>
+              {enquiry.property ? (
+                <>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                      Property Title
+                    </p>
 
-                {enquiry.property?.slug ? (
-                  <Link
-                    href={`/properties/${enquiry.property.slug}`}
-                    target="_blank"
-                    className="mt-2 inline-block text-base font-semibold text-[#123C32] transition hover:text-[#C6A15B]"
-                  >
-                    {enquiry.property.title}
-                  </Link>
-                ) : (
-                  <p className="mt-2 text-base font-semibold text-gray-700">
-                    {enquiry.property?.title || "Property unavailable"}
+                    {enquiry.property.slug ? (
+                      <Link
+                        href={`/properties/${enquiry.property.slug}`}
+                        target="_blank"
+                        className="mt-2 inline-block text-base font-semibold text-[#123C32] transition hover:text-[#C6A15B]"
+                      >
+                        {enquiry.property.title}
+                      </Link>
+                    ) : (
+                      <p className="mt-2 text-base font-semibold text-gray-700">
+                        {enquiry.property.title || "Property unavailable"}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                        Enquiry Purpose
+                      </p>
+
+                      <p className="mt-2 text-sm font-medium text-gray-700">
+                        {formatLabel(enquiry.purpose)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                        Property Purpose
+                      </p>
+
+                      <p className="mt-2 text-sm font-medium text-gray-700">
+                        {enquiry.property.purpose
+                          ? formatLabel(enquiry.property.purpose)
+                          : "—"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                      Property Location
+                    </p>
+
+                    <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-gray-600">
+                      <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#C6A15B]" />
+                      {propertyLocation || "Location not available"}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                      Enquiry Type
+                    </p>
+
+                    <p className="mt-2 text-base font-semibold text-[#123C32]">
+                      General Contact
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
+                      Submission Source
+                    </p>
+
+                    <p className="mt-2 text-sm font-medium text-gray-700">
+                      Website contact form
+                    </p>
+                  </div>
+
+                  <p className="text-sm leading-6 text-gray-500">
+                    This enquiry is not linked to a specific property. Review
+                    the customer message below to understand their request.
                   </p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
-                    Enquiry Purpose
-                  </p>
-
-                  <p className="mt-2 text-sm font-medium text-gray-700">
-                    {formatLabel(enquiry.purpose)}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
-                    Property Purpose
-                  </p>
-
-                  <p className="mt-2 text-sm font-medium text-gray-700">
-                    {enquiry.property?.purpose
-                      ? formatLabel(enquiry.property.purpose)
-                      : "—"}
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <p className="text-xs font-medium uppercase tracking-wider text-gray-400">
-                  Property Location
-                </p>
-
-                <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-gray-600">
-                  <MapPin className="mt-1 h-4 w-4 shrink-0 text-[#C6A15B]" />
-                  {propertyLocation || "Location not available"}
-                </p>
-              </div>
+                </>
+              )}
             </div>
           </section>
 
@@ -496,9 +519,7 @@ export default function AgentEnquiryDetailsPage() {
               </div>
 
               <div>
-                <h2 className="font-semibold text-[#123C32]">
-                  Manage Enquiry
-                </h2>
+                <h2 className="font-semibold text-[#123C32]">Manage Enquiry</h2>
 
                 <p className="mt-1 text-xs text-gray-400">
                   Update status and internal notes
@@ -520,9 +541,7 @@ export default function AgentEnquiryDetailsPage() {
                   id="enquiry-status"
                   value={selectedStatus}
                   onChange={(event) =>
-                    setSelectedStatus(
-                      event.target.value as EnquiryStatus,
-                    )
+                    setSelectedStatus(event.target.value as EnquiryStatus)
                   }
                   disabled={saving}
                   className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none transition focus:border-[#123C32] disabled:cursor-not-allowed disabled:bg-gray-50"
@@ -552,9 +571,7 @@ export default function AgentEnquiryDetailsPage() {
                   id="internal-notes"
                   rows={6}
                   value={internalNotes}
-                  onChange={(event) =>
-                    setInternalNotes(event.target.value)
-                  }
+                  onChange={(event) => setInternalNotes(event.target.value)}
                   disabled={saving}
                   maxLength={5000}
                   placeholder="Add follow-up notes, customer preferences or discussion details..."
@@ -571,9 +588,7 @@ export default function AgentEnquiryDetailsPage() {
                 <div className="flex items-start gap-2 rounded-lg border border-red-100 bg-red-50 p-3">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
 
-                  <p className="text-xs leading-5 text-red-700">
-                    {saveError}
-                  </p>
+                  <p className="text-xs leading-5 text-red-700">{saveError}</p>
                 </div>
               )}
 
@@ -616,9 +631,7 @@ export default function AgentEnquiryDetailsPage() {
               </div>
 
               <div>
-                <h2 className="font-semibold text-[#123C32]">
-                  Assignment
-                </h2>
+                <h2 className="font-semibold text-[#123C32]">Assignment</h2>
 
                 <p className="mt-1 text-xs text-gray-400">
                   Enquiry assignment information
@@ -661,9 +674,7 @@ export default function AgentEnquiryDetailsPage() {
                   Enquiry Timeline
                 </h2>
 
-                <p className="mt-1 text-xs text-gray-400">
-                  Record timestamps
-                </p>
+                <p className="mt-1 text-xs text-gray-400">Record timestamps</p>
               </div>
             </div>
 

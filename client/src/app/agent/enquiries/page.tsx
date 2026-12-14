@@ -44,6 +44,7 @@ const ENQUIRY_PURPOSES: {
   { value: "sale", label: "Sale" },
   { value: "rent", label: "Rent" },
   { value: "lease", label: "Lease" },
+  { value: "general", label: "General" },
 ];
 
 const STATUS_STYLES: Record<EnquiryStatus, string> = {
@@ -425,7 +426,7 @@ export default function AgentEnquiriesPage() {
                   <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                     <th className="px-5 py-4 md:px-6">Customer</th>
 
-                    <th className="px-5 py-4">Property</th>
+                    <th className="px-5 py-4">Property / Enquiry</th>
 
                     <th className="px-5 py-4">Purpose</th>
 
@@ -439,12 +440,14 @@ export default function AgentEnquiriesPage() {
 
                 <tbody className="divide-y divide-gray-100">
                   {enquiries.map((enquiry) => {
-                    const location = [
-                      enquiry.property?.location?.locality,
-                      enquiry.property?.location?.city,
-                    ]
-                      .filter(Boolean)
-                      .join(", ");
+                    const location = enquiry.property
+                      ? [
+                          enquiry.property.location?.locality,
+                          enquiry.property.location?.city,
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                      : "";
 
                     return (
                       <tr
@@ -466,14 +469,16 @@ export default function AgentEnquiriesPage() {
                           </p>
                         </td>
 
-                        {/* Property */}
+                        {/* Property / General Enquiry */}
                         <td className="px-5 py-4">
                           <p className="max-w-xs truncate text-sm font-medium text-gray-700">
-                            {enquiry.property?.title || "Property unavailable"}
+                            {enquiry.property?.title || "General Contact"}
                           </p>
 
                           <p className="mt-1 max-w-xs truncate text-xs text-gray-400">
-                            {location || "Location unavailable"}
+                            {enquiry.property
+                              ? location || "Location unavailable"
+                              : "Website contact form"}
                           </p>
                         </td>
 

@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 import Enquiry from "../models/Enquiry.js";
@@ -5,16 +6,32 @@ import Property from "../models/Property.js";
 import ApiError from "../utils/ApiError.js";
 
 interface CreateEnquiryInput {
-  property: string;
+  property?: string | null;
   customerName: string;
   email: string;
   phone: string;
   message: string;
-  purpose: "sale" | "rent" | "lease";
+  purpose: "sale" | "rent" | "lease" | "general";
 }
 
 export const createPublicEnquiry = async (input: CreateEnquiryInput) => {
-  if (!mongoose.isValidObjectId(input.property)) {
+  const normalizedEmail = input.email.toLowerCase().trim();
+
+  if (input.purpose === "general") {
+    const enquiry = await Enquiry.create({
+      ...input,
+      property: null,
+      email: normalizedEmail,
+      status: "new",
+    });
+
+    return {
+      enquiry,
+      propertyTitle: null,
+    };
+  }
+
+  if (!input.property || !mongoose.isValidObjectId(input.property)) {
     throw new ApiError(400, "Invalid property ID.");
   }
 
@@ -38,7 +55,7 @@ export const createPublicEnquiry = async (input: CreateEnquiryInput) => {
   const enquiry = await Enquiry.create({
     ...input,
     property: property._id,
-    email: input.email.toLowerCase().trim(),
+    email: normalizedEmail,
     status: "new",
   });
 

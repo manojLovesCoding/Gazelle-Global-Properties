@@ -1,4 +1,3 @@
-
 import api from "@/lib/axios";
 
 import type {
@@ -9,15 +8,30 @@ import type {
   UpdateEnquiryInput,
 } from "@/types/enquiry";
 
+export interface CreateGeneralEnquiryInput {
+  customerName: string;
+  email: string;
+  phone: string;
+  message: string;
+}
+
+export const createGeneralEnquiry = async (
+  data: CreateGeneralEnquiryInput,
+): Promise<EnquiryDetailsResponse> => {
+  const response = await api.post<EnquiryDetailsResponse>("/public/enquiries", {
+    ...data,
+    purpose: "general",
+  });
+
+  return response.data;
+};
+
 export const getEnquiries = async (
   filters: EnquiryFilters = {},
 ): Promise<EnquiriesResponse> => {
-  const response = await api.get<EnquiriesResponse>(
-    "/public/enquiries",
-    {
-      params: filters,
-    },
-  );
+  const response = await api.get<EnquiriesResponse>("/public/enquiries", {
+    params: filters,
+  });
 
   return response.data;
 };

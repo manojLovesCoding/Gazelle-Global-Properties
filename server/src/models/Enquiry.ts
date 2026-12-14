@@ -9,7 +9,7 @@ import {
 } from "../types/enquiry.types.js";
 
 export interface IEnquiry {
-  property: Types.ObjectId;
+  property: Types.ObjectId | null;
   customerName: string;
   email: string;
   phone: string;
@@ -27,7 +27,8 @@ const enquirySchema = new Schema<IEnquiry>(
     property: {
       type: Schema.Types.ObjectId,
       ref: "Property",
-      required: true,
+      default: null,
+      required: false,
       index: true,
     },
 

@@ -10,37 +10,60 @@ const objectIdSchema = z
   .string()
   .regex(/^[a-f\d]{24}$/i, "Invalid property ID.");
 
-export const createEnquirySchema = z.object({
-  property: objectIdSchema,
+export const createEnquirySchema = z
+  .object({
+    property: objectIdSchema.nullable().optional(),
 
-  customerName: z
-    .string()
-    .trim()
-    .min(2, "Customer name must contain at least 2 characters.")
-    .max(100, "Customer name cannot exceed 100 characters."),
+    customerName: z
+      .string()
+      .trim()
+      .min(2, "Customer name must contain at least 2 characters.")
+      .max(100, "Customer name cannot exceed 100 characters."),
 
-  email: z
-    .string()
-    .trim()
-    .email("Please provide a valid email address.")
-    .max(254, "Email cannot exceed 254 characters."),
+    email: z
+      .string()
+      .trim()
+      .email("Please provide a valid email address.")
+      .max(254, "Email cannot exceed 254 characters."),
 
-  phone: z
-    .string()
-    .trim()
-    .regex(
-      /^\+?[0-9\s()-]{7,20}$/,
-      "Please provide a valid phone number.",
-    ),
+    phone: z
+      .string()
+      .trim()
+      .regex(
+        /^\+?[0-9\s()-]{7,20}$/,
+        "Please provide a valid phone number.",
+      ),
 
-  message: z
-    .string()
-    .trim()
-    .min(10, "Enquiry message must contain at least 10 characters.")
-    .max(2000, "Enquiry message cannot exceed 2000 characters."),
+    message: z
+      .string()
+      .trim()
+      .min(10, "Enquiry message must contain at least 10 characters.")
+      .max(2000, "Enquiry message cannot exceed 2000 characters."),
 
-  purpose: z.enum(ENQUIRY_PURPOSES),
-}).strict();
+    purpose: z.enum(ENQUIRY_PURPOSES),
+  })
+  .strict()
+  .superRefine((data, ctx) => {
+    if (data.purpose === "general") {
+      if (data.property !== undefined && data.property !== null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["property"],
+          message: "General enquiries must not reference a property.",
+        });
+      }
+
+      return;
+    }
+
+    if (!data.property) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["property"],
+        message: "A valid property ID is required for property enquiries.",
+      });
+    }
+  });
 
 export const updateEnquirySchema = z.object({
   status: z.enum(ENQUIRY_STATUSES).optional(),

@@ -345,15 +345,17 @@ export default function AdminEnquiryDetailsPage() {
 
   const allowedTransitions = STATUS_TRANSITIONS[enquiry.status];
 
-  const propertyLocation = [
-    enquiry.property?.location?.address,
-    enquiry.property?.location?.locality,
-    enquiry.property?.location?.city,
-    enquiry.property?.location?.state,
-    enquiry.property?.location?.country,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const propertyLocation = enquiry.property
+    ? [
+        enquiry.property.location?.address,
+        enquiry.property.location?.locality,
+        enquiry.property.location?.city,
+        enquiry.property.location?.state,
+        enquiry.property.location?.country,
+      ]
+        .filter(Boolean)
+        .join(", ")
+    : "";
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6 p-5 md:p-8">
@@ -377,7 +379,7 @@ export default function AdminEnquiryDetailsPage() {
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Review customer information and manage this property enquiry.
+            Review customer information and manage this enquiry.
           </p>
         </div>
 
@@ -499,46 +501,66 @@ export default function AdminEnquiryDetailsPage() {
         </DetailSection>
 
         <DetailSection
-          title="Property Information"
-          description="Property associated with this enquiry"
+          title={
+            enquiry.property ? "Property Information" : "Enquiry Information"
+          }
+          description={
+            enquiry.property
+              ? "Property associated with this enquiry"
+              : "This enquiry was submitted through the general contact form"
+          }
         >
-          <h4 className="text-base font-semibold text-[#123C32]">
-            {enquiry.property.title}
-          </h4>
+          {enquiry.property ? (
+            <>
+              <h4 className="text-base font-semibold text-[#123C32]">
+                {enquiry.property.title}
+              </h4>
 
-          <div className="mt-4 space-y-3">
-            <div className="flex items-start gap-3">
-              <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#C6A15B]" />
-              <p className="text-sm leading-6 text-gray-600">
-                {propertyLocation || "Location not available"}
+              <div className="mt-4 space-y-3">
+                <div className="flex items-start gap-3">
+                  <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-[#C6A15B]" />
+                  <p className="text-sm leading-6 text-gray-600">
+                    {propertyLocation || "Location not available"}
+                  </p>
+                </div>
+
+                <DetailItem
+                  label="Property Purpose"
+                  value={formatLabel(enquiry.property.purpose)}
+                />
+
+                <DetailItem
+                  label="Enquiry Purpose"
+                  value={formatLabel(enquiry.purpose)}
+                />
+              </div>
+
+              <Link
+                href={`/properties/${enquiry.property.slug}`}
+                target="_blank"
+                className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
+              >
+                View Public Property
+              </Link>
+            </>
+          ) : (
+            <div className="rounded-lg bg-[#F7F5EF] p-5">
+              <p className="text-base font-semibold text-[#123C32]">
+                General Contact
               </p>
+              <p className="mt-2 text-sm leading-6 text-gray-600">
+                This enquiry is not associated with a specific property.
+              </p>
+              <DetailItem label="Enquiry Purpose" value="General" />
             </div>
-
-            <DetailItem
-              label="Property Purpose"
-              value={formatLabel(enquiry.property.purpose)}
-            />
-
-            <DetailItem
-              label="Enquiry Purpose"
-              value={formatLabel(enquiry.purpose)}
-            />
-          </div>
-
-          <Link
-            href={`/properties/${enquiry.property.slug}`}
-            target="_blank"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
-          >
-            View Public Property
-          </Link>
+          )}
         </DetailSection>
       </div>
 
       {/* Customer message */}
       <DetailSection
         title="Customer Message"
-        description="Original message submitted through the property enquiry form"
+        description="Original message submitted through the contact form"
       >
         <div className="flex items-start gap-3">
           <MessageSquare className="mt-1 h-5 w-5 shrink-0 text-[#C6A15B]" />

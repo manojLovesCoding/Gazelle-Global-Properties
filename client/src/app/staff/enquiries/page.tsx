@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
@@ -45,6 +44,7 @@ const ENQUIRY_PURPOSES: {
   { value: "sale", label: "Sale" },
   { value: "rent", label: "Rent" },
   { value: "lease", label: "Lease" },
+  { value: "general", label: "General" },
 ];
 
 const STATUS_STYLES: Record<EnquiryStatus, string> = {
@@ -193,9 +193,7 @@ export default function StaffEnquiriesPage() {
   };
 
   const hasActiveFilters = Boolean(
-    appliedFilters.search ||
-    appliedFilters.status ||
-    appliedFilters.purpose,
+    appliedFilters.search || appliedFilters.status || appliedFilters.purpose,
   );
 
   return (
@@ -223,9 +221,7 @@ export default function StaffEnquiriesPage() {
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <RefreshCw
-            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-          />
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </button>
       </div>
@@ -372,9 +368,7 @@ export default function StaffEnquiriesPage() {
             </button>
 
             {hasActiveFilters && (
-              <span className="text-xs text-[#C6A15B]">
-                Filters applied
-              </span>
+              <span className="text-xs text-[#C6A15B]">Filters applied</span>
             )}
           </div>
         </form>
@@ -384,9 +378,7 @@ export default function StaffEnquiriesPage() {
       <div className="overflow-hidden rounded-xl border border-[#123C32]/10 bg-white shadow-sm">
         <div className="flex flex-col justify-between gap-2 border-b border-gray-100 px-5 py-5 sm:flex-row sm:items-center md:px-6">
           <div>
-            <h3 className="font-semibold text-[#123C32]">
-              Team Enquiries
-            </h3>
+            <h3 className="font-semibold text-[#123C32]">Team Enquiries</h3>
 
             <p className="mt-1 text-xs text-gray-500">
               {pagination.total} enquiries found
@@ -429,9 +421,7 @@ export default function StaffEnquiriesPage() {
               <ClipboardList className="h-8 w-8 text-[#123C32]" />
             </div>
 
-            <h4 className="font-semibold text-[#123C32]">
-              No enquiries found
-            </h4>
+            <h4 className="font-semibold text-[#123C32]">No enquiries found</h4>
 
             <p className="mt-2 max-w-md text-sm text-gray-500">
               No enquiries match your current search or filters. Try changing
@@ -445,7 +435,7 @@ export default function StaffEnquiriesPage() {
                 <thead className="bg-[#F7F5EF]">
                   <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                     <th className="px-5 py-4 md:px-6">Customer</th>
-                    <th className="px-5 py-4">Property</th>
+                    <th className="px-5 py-4">Property / Enquiry</th>
                     <th className="px-5 py-4">Purpose</th>
                     <th className="px-5 py-4">Status</th>
                     <th className="px-5 py-4">Assigned Agent</th>
@@ -475,16 +465,32 @@ export default function StaffEnquiriesPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <p className="max-w-xs truncate text-sm font-medium text-gray-700">
-                          {enquiry.property?.title || "Property unavailable"}
-                        </p>
+                        {enquiry.property ? (
+                          <>
+                            <p className="max-w-xs truncate text-sm font-medium text-gray-700">
+                              {enquiry.property.title}
+                            </p>
 
-                        <p className="mt-1 max-w-xs truncate text-xs text-gray-400">
-                          {enquiry.property?.location?.locality
-                            ? `${enquiry.property.location.locality}, `
-                            : ""}
-                          {enquiry.property?.location?.city || ""}
-                        </p>
+                            <p className="mt-1 max-w-xs truncate text-xs text-gray-400">
+                              {[
+                                enquiry.property.location?.locality,
+                                enquiry.property.location?.city,
+                              ]
+                                .filter(Boolean)
+                                .join(", ") || "Location unavailable"}
+                            </p>
+                          </>
+                        ) : (
+                          <>
+                            <p className="text-sm font-medium text-[#123C32]">
+                              General Contact
+                            </p>
+
+                            <p className="mt-1 text-xs text-gray-400">
+                              Website contact form
+                            </p>
+                          </>
+                        )}
                       </td>
 
                       <td className="px-5 py-4">

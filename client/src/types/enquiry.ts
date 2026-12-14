@@ -3,6 +3,7 @@ export const ENQUIRY_PURPOSES = [
   "sale",
   "rent",
   "lease",
+  "general",
 ] as const;
 
 export type EnquiryPurpose =
@@ -41,7 +42,7 @@ export interface EnquiryAgent {
 
 export interface Enquiry {
   _id: string;
-  property: EnquiryProperty;
+  property: EnquiryProperty | null;
   customerName: string;
   email: string;
   phone: string;

@@ -13,6 +13,11 @@ export default function robots(): MetadataRoute.Robots {
       allow: [
         "/",
         "/properties",
+        "/about",
+        "/services",
+        "/contact",
+        "/privacy-policy",
+        "/terms-and-conditions",
       ],
       disallow: [
         "/admin/",
