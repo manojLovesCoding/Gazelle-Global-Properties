@@ -1,4 +1,3 @@
-
 import { z } from "zod";
 
 import {
@@ -83,23 +82,27 @@ export const createPropertySchema = z.object({
 // before .refine(), as required by Zod 4.
 const baseUpdatePropertySchema = createPropertySchema.partial();
 
-export const updatePropertySchema = baseUpdatePropertySchema.refine(
-  (data) => Object.keys(data).length > 0,
-  {
+export const updatePropertySchema = baseUpdatePropertySchema
+  .extend({
+    assignedAgent: z
+      .string()
+      .regex(/^[a-f\d]{24}$/i)
+      .nullable()
+      .optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided.",
-  },
-);
+  });
 
 // Agents cannot change agent assignment or featured status.
-export const updatePropertyByAgentSchema =
-  baseUpdatePropertySchema
-    .omit({
-      assignedAgent: true,
-      isFeatured: true,
-    })
-    .refine((data) => Object.keys(data).length > 0, {
-      message: "At least one field must be provided.",
-    });
+export const updatePropertyByAgentSchema = baseUpdatePropertySchema
+  .omit({
+    assignedAgent: true,
+    isFeatured: true,
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one field must be provided.",
+  });
 
 export const updatePropertyStatusSchema = z.object({
   status: z.enum(PROPERTY_STATUSES),

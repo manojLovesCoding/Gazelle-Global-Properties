@@ -10,6 +10,28 @@ import type {
   UpdateTeamMemberStatusInput,
 } from "@/types/user-management";
 
+export interface ActiveAgent {
+  _id: string;
+  name: string;
+  email: string;
+}
+
+interface ActiveAgentsResponse {
+  success: boolean;
+  message: string;
+  data: {
+    agents: ActiveAgent[];
+  };
+}
+
+export const getActiveAgents = async (): Promise<ActiveAgent[]> => {
+  const response = await api.get<ActiveAgentsResponse>(
+    "/users/active-agents",
+  );
+
+  return response.data.data.agents;
+};
+
 export const getTeamMembers = async (
   filters: TeamMemberFilters = {},
 ): Promise<TeamMembersResponse> => {

@@ -32,6 +32,10 @@ import {
   type AdminProperty,
   type AdminPropertyStatus,
 } from "@/services/admin-property.service";
+
+import { getTeamMembers } from "@/services/user-management.service";
+import type { TeamMemberListItem } from "@/types/user-management";
+
 import useAdminAuth from "@/hooks/useAdminAuth";
 
 const ALLOWED_STATUS_TRANSITIONS: Record<
@@ -141,27 +145,44 @@ export default function AdminPropertyDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const propertyId = params.id;
+
   const { user } = useAdminAuth();
+
   const canManageStatus = user?.role === "admin" || user?.role === "staff";
+
   const canDeleteProperty = user?.role === "admin";
+
   const canManageImageControls =
     user?.role === "admin" || user?.role === "staff";
 
   const [property, setProperty] = useState<AdminProperty | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [activeImage, setActiveImage] = useState(0);
+
   const [statusUpdating, setStatusUpdating] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [statusSuccess, setStatusSuccess] = useState("");
+
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [imageUploading, setImageUploading] = useState(false);
   const [imageActionId, setImageActionId] = useState("");
   const [imageError, setImageError] = useState("");
   const [imageSuccess, setImageSuccess] = useState("");
+
   const [propertyDeleting, setPropertyDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+
+  // Agent assignment state
+  const [agents, setAgents] = useState<TeamMemberListItem[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [agentsError, setAgentsError] = useState("");
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [assignmentSaving, setAssignmentSaving] = useState(false);
+  const [assignmentError, setAssignmentError] = useState("");
+  const [assignmentSuccess, setAssignmentSuccess] = useState("");
 
   const loadProperty = useCallback(async () => {
     try {
@@ -169,9 +190,13 @@ export default function AdminPropertyDetailsPage() {
       setError("");
 
       const response = await getAdminPropertyById(propertyId);
+      const loadedProperty = response.data.property;
 
-      setProperty(response.data.property);
-      setActiveImage(getInitialImageIndex(response.data.property.images || []));
+      setProperty(loadedProperty);
+      setActiveImage(getInitialImageIndex(loadedProperty.images || []));
+      setSelectedAgentId(loadedProperty.assignedAgent?._id || "");
+      setAssignmentError("");
+      setAssignmentSuccess("");
     } catch {
       setProperty(null);
       setError("Unable to load property details. Please try again.");
@@ -180,11 +205,143 @@ export default function AdminPropertyDetailsPage() {
     }
   }, [propertyId]);
 
+  // Load active Agents for assignment.
+  useEffect(() => {
+    let active = true;
+
+    const fetchAgents = async () => {
+      try {
+        setAgentsLoading(true);
+        setAgentsError("");
+
+        const response = await getTeamMembers({
+          role: "agent",
+          status: "active",
+          page: 1,
+          limit: 100,
+        });
+
+        if (!active) return;
+
+        setAgents(response.data.users);
+      } catch {
+        if (active) {
+          setAgentsError(
+            "Unable to load active Agents. Please refresh and try again.",
+          );
+        }
+      } finally {
+        if (active) {
+          setAgentsLoading(false);
+        }
+      }
+    };
+
+    void fetchAgents();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load property details.
+  useEffect(() => {
+    let active = true;
+
+    const fetchProperty = async () => {
+      try {
+        setLoading(true);
+
+        const response = await getAdminPropertyById(propertyId);
+
+        if (!active) return;
+
+        const loadedProperty = response.data.property;
+
+        setProperty(loadedProperty);
+        setActiveImage(getInitialImageIndex(loadedProperty.images || []));
+        setSelectedAgentId(loadedProperty.assignedAgent?._id || "");
+        setError("");
+      } catch {
+        if (active) {
+          setProperty(null);
+          setError("Unable to load property details. Please try again.");
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void fetchProperty();
+
+    return () => {
+      active = false;
+    };
+  }, [propertyId]);
+
   const updateImagesInState = (images: AdminProperty["images"]) => {
     setProperty((current) => (current ? { ...current, images } : current));
+
     const sorted = [...images].sort((a, b) => a.order - b.order);
     const primaryIndex = sorted.findIndex((image) => image.isPrimary);
+
     setActiveImage(primaryIndex >= 0 ? primaryIndex : 0);
+  };
+
+  // Save Agent assignment.
+  const handleSaveAssignment = async () => {
+    if (!property || assignmentSaving) return;
+
+    const currentAgentId = property.assignedAgent?._id || "";
+
+    if (selectedAgentId === currentAgentId) {
+      return;
+    }
+
+    try {
+      setAssignmentSaving(true);
+      setAssignmentError("");
+      setAssignmentSuccess("");
+
+      const response = await api.patch<{
+        success: boolean;
+        message: string;
+        data: {
+          property: AdminProperty;
+        };
+      }>(`/properties/${encodeURIComponent(propertyId)}`, {
+        assignedAgent: selectedAgentId || null,
+      });
+
+      const updatedProperty = response.data.data.property;
+
+      setProperty(updatedProperty);
+      setSelectedAgentId(updatedProperty.assignedAgent?._id || "");
+
+      setAssignmentSuccess(
+        response.data.message || "Agent assignment updated successfully.",
+      );
+    } catch (assignmentError: unknown) {
+      const message =
+        typeof assignmentError === "object" &&
+        assignmentError !== null &&
+        "response" in assignmentError &&
+        typeof assignmentError.response === "object" &&
+        assignmentError.response !== null &&
+        "data" in assignmentError.response &&
+        typeof assignmentError.response.data === "object" &&
+        assignmentError.response.data !== null &&
+        "message" in assignmentError.response.data &&
+        typeof assignmentError.response.data.message === "string"
+          ? assignmentError.response.data.message
+          : "Unable to update Agent assignment. Please try again.";
+
+      setAssignmentError(message);
+    } finally {
+      setAssignmentSaving(false);
+    }
   };
 
   const handleUploadImages = async () => {
@@ -201,6 +358,7 @@ export default function AdminPropertyDetailsPage() {
     }
 
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+
     const invalidFile = selectedFiles.find(
       (file) =>
         !allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024,
@@ -219,7 +377,10 @@ export default function AdminPropertyDetailsPage() {
       setImageSuccess("");
 
       const formData = new FormData();
-      selectedFiles.forEach((file) => formData.append("images", file));
+
+      selectedFiles.forEach((file) => {
+        formData.append("images", file);
+      });
 
       const response = await api.post<{
         success: boolean;
@@ -230,9 +391,11 @@ export default function AdminPropertyDetailsPage() {
           "Content-Type": "multipart/form-data",
         },
       });
+
       updateImagesInState(response.data.data.images);
       setSelectedFiles([]);
       setFileInputKey((key) => key + 1);
+
       setImageSuccess(response.data.message || "Images uploaded successfully.");
     } catch (uploadError: unknown) {
       const message =
@@ -248,6 +411,7 @@ export default function AdminPropertyDetailsPage() {
         typeof uploadError.response.data.message === "string"
           ? uploadError.response.data.message
           : "Unable to upload images. Please try again.";
+
       setImageError(message);
     } finally {
       setImageUploading(false);
@@ -261,6 +425,7 @@ export default function AdminPropertyDetailsPage() {
       setImageActionId(publicId);
       setImageError("");
       setImageSuccess("");
+
       const response = await api.patch<{
         success: boolean;
         message: string;
@@ -268,7 +433,9 @@ export default function AdminPropertyDetailsPage() {
       }>(`/properties/${encodeURIComponent(propertyId)}/images/primary`, {
         publicId,
       });
+
       updateImagesInState(response.data.data.images);
+
       setImageSuccess(response.data.message || "Primary image updated.");
     } catch {
       setImageError("Unable to set the primary image. Please try again.");
@@ -284,12 +451,20 @@ export default function AdminPropertyDetailsPage() {
     const sortedImages = [...(property?.images || [])].sort(
       (a, b) => a.order - b.order,
     );
+
     const targetIndex = direction === "up" ? index - 1 : index + 1;
-    if (targetIndex < 0 || targetIndex >= sortedImages.length || imageActionId)
+
+    if (
+      targetIndex < 0 ||
+      targetIndex >= sortedImages.length ||
+      imageActionId
+    ) {
       return;
+    }
 
     const currentImage = sortedImages[index];
     const targetImage = sortedImages[targetIndex];
+
     if (!currentImage?.publicId || !targetImage?.publicId) {
       setImageError(
         "Image identifiers are missing. Refresh the property and try again.",
@@ -298,10 +473,12 @@ export default function AdminPropertyDetailsPage() {
     }
 
     const reordered = [...sortedImages];
+
     [reordered[index], reordered[targetIndex]] = [
       reordered[targetIndex],
       reordered[index],
     ];
+
     const requestImages = reordered.map((image, order) => ({
       publicId: image.publicId as string,
       order,
@@ -311,6 +488,7 @@ export default function AdminPropertyDetailsPage() {
       setImageActionId(currentImage.publicId);
       setImageError("");
       setImageSuccess("");
+
       const response = await api.patch<{
         success: boolean;
         message: string;
@@ -318,7 +496,9 @@ export default function AdminPropertyDetailsPage() {
       }>(`/properties/${encodeURIComponent(propertyId)}/images/reorder`, {
         images: requestImages,
       });
+
       updateImagesInState(response.data.data.images);
+
       setImageSuccess(response.data.message || "Gallery order updated.");
     } catch {
       setImageError("Unable to reorder images. Please try again.");
@@ -329,15 +509,18 @@ export default function AdminPropertyDetailsPage() {
 
   const handleDeleteImage = async (publicId?: string) => {
     if (!publicId || imageActionId) return;
+
     const confirmed = window.confirm(
       "Are you sure you want to permanently delete this property image?",
     );
+
     if (!confirmed) return;
 
     try {
       setImageActionId(publicId);
       setImageError("");
       setImageSuccess("");
+
       const response = await api.delete<{
         success: boolean;
         message: string;
@@ -345,7 +528,9 @@ export default function AdminPropertyDetailsPage() {
       }>(`/properties/${encodeURIComponent(propertyId)}/images`, {
         data: { publicId },
       });
+
       updateImagesInState(response.data.data.images);
+
       setImageSuccess(response.data.message || "Image deleted successfully.");
     } catch {
       setImageError("Unable to delete this image. Please try again.");
@@ -413,6 +598,7 @@ export default function AdminPropertyDetailsPage() {
     if (!property || !canManageStatus || statusUpdating) return;
 
     const allowedTransitions = ALLOWED_STATUS_TRANSITIONS[property.status];
+
     if (!allowedTransitions.includes(nextStatus)) return;
 
     const confirmationRequired: AdminPropertyStatus[] = [
@@ -427,6 +613,7 @@ export default function AdminPropertyDetailsPage() {
       const confirmed = window.confirm(
         `Are you sure you want to change this property's status to "${formatLabel(nextStatus)}"?`,
       );
+
       if (!confirmed) return;
     }
 
@@ -436,7 +623,9 @@ export default function AdminPropertyDetailsPage() {
       setStatusSuccess("");
 
       const response = await updateAdminPropertyStatus(propertyId, nextStatus);
+
       setProperty(response.data.property);
+
       setStatusSuccess(
         `Property status updated to ${formatLabel(nextStatus)}.`,
       );
@@ -446,37 +635,6 @@ export default function AdminPropertyDetailsPage() {
       setStatusUpdating(false);
     }
   };
-
-  useEffect(() => {
-    let active = true;
-
-    const fetchProperty = async () => {
-      try {
-        const response = await getAdminPropertyById(propertyId);
-
-        if (!active) return;
-
-        setProperty(response.data.property);
-        setActiveImage(
-          getInitialImageIndex(response.data.property.images || []),
-        );
-        setError("");
-      } catch {
-        if (active) {
-          setProperty(null);
-          setError("Unable to load property details. Please try again.");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    void fetchProperty();
-
-    return () => {
-      active = false;
-    };
-  }, [propertyId]);
 
   if (loading) {
     return (
@@ -675,9 +833,9 @@ export default function AdminPropertyDetailsPage() {
                         disabled={statusUpdating}
                         className="inline-flex items-center justify-center rounded-lg border border-[#123C32]/20 px-4 py-2.5 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {statusUpdating ? (
+                        {statusUpdating && (
                           <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-                        ) : null}
+                        )}
                         {formatLabel(nextStatus)}
                       </button>
                     ),
@@ -688,6 +846,7 @@ export default function AdminPropertyDetailsPage() {
                   No further status transitions are available.
                 </p>
               )}
+
               <p className="text-xs text-gray-500">
                 Publishing, archiving, and marking a property as sold, rented,
                 or leased requires confirmation.
@@ -705,6 +864,7 @@ export default function AdminPropertyDetailsPage() {
               {statusError}
             </p>
           )}
+
           {statusSuccess && (
             <p role="status" className="text-sm text-green-700">
               {statusSuccess}
@@ -728,6 +888,7 @@ export default function AdminPropertyDetailsPage() {
                 >
                   Add property images
                 </label>
+
                 <input
                   key={fileInputKey}
                   id="property-images"
@@ -742,10 +903,12 @@ export default function AdminPropertyDetailsPage() {
                   disabled={imageUploading}
                   className="block w-full cursor-pointer text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-[#123C32] file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-white hover:file:bg-[#1B5143] disabled:opacity-50"
                 />
+
                 <p className="mt-2 text-xs text-gray-500">
                   Select up to 10 images per upload. {property.images.length}/30
                   images currently stored.
                 </p>
+
                 {selectedFiles.length > 0 && (
                   <p className="mt-1 text-xs font-medium text-[#123C32]">
                     {selectedFiles.length} file
@@ -753,6 +916,7 @@ export default function AdminPropertyDetailsPage() {
                   </p>
                 )}
               </div>
+
               <button
                 type="button"
                 onClick={() => void handleUploadImages()}
@@ -781,6 +945,7 @@ export default function AdminPropertyDetailsPage() {
               {imageError}
             </div>
           )}
+
           {imageSuccess && (
             <div
               role="status"
@@ -802,6 +967,7 @@ export default function AdminPropertyDetailsPage() {
                       className="h-full w-full object-contain"
                     />
                   )}
+
                   {selectedImage?.isPrimary && (
                     <span className="absolute bottom-3 left-3 rounded-full bg-[#123C32] px-3 py-1.5 text-xs font-semibold text-white">
                       Primary image
@@ -814,7 +980,11 @@ export default function AdminPropertyDetailsPage() {
                 {images.map((image, index) => (
                   <div
                     key={image.publicId || image.url}
-                    className={`overflow-hidden rounded-xl border bg-white ${mainImageIndex === index ? "border-[#C6A15B] ring-1 ring-[#C6A15B]" : "border-gray-200"}`}
+                    className={`overflow-hidden rounded-xl border bg-white ${
+                      mainImageIndex === index
+                        ? "border-[#C6A15B] ring-1 ring-[#C6A15B]"
+                        : "border-gray-200"
+                    }`}
                   >
                     <button
                       type="button"
@@ -830,16 +1000,20 @@ export default function AdminPropertyDetailsPage() {
                         }
                         className="h-full w-full object-cover"
                       />
+
                       {image.isPrimary && (
                         <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#123C32] px-2.5 py-1 text-[11px] font-semibold text-white">
-                          <Star className="h-3 w-3 fill-current" /> Primary
+                          <Star className="h-3 w-3 fill-current" />
+                          Primary
                         </span>
                       )}
                     </button>
+
                     <div className="flex flex-wrap items-center justify-between gap-2 p-3">
                       <span className="text-xs font-medium text-gray-600">
                         Image {index + 1}
                       </span>
+
                       <div className="flex flex-wrap items-center gap-1.5">
                         {canManageImageControls && (
                           <>
@@ -926,9 +1100,11 @@ export default function AdminPropertyDetailsPage() {
           ) : (
             <div className="flex min-h-56 flex-col items-center justify-center rounded-xl bg-[#F7F5EF] px-5 text-center text-gray-400">
               <ImagePlus className="mb-3 h-12 w-12" />
+
               <p className="text-sm font-medium text-gray-600">
                 No property images uploaded yet.
               </p>
+
               <p className="mt-1 text-xs">
                 Choose image files above to add the first photos.
               </p>
@@ -1104,26 +1280,110 @@ export default function AdminPropertyDetailsPage() {
           title="Assignment and Administration"
           description="Internal ownership and record management"
         >
-          <div className="flex items-start gap-3 border-b border-gray-100 py-4">
-            <div className="rounded-lg bg-[#E7EEE8] p-2">
-              <UserRound className="h-5 w-5 text-[#123C32]" />
+          {/* Agent assignment management */}
+          <div className="border-b border-gray-100 py-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-[#E7EEE8] p-2">
+                <UserRound className="h-5 w-5 text-[#123C32]" />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-gray-400">
+                  Currently Assigned Agent
+                </p>
+
+                <p className="mt-1 text-sm font-semibold text-gray-800">
+                  {property.assignedAgent?.name || "Unassigned"}
+                </p>
+
+                {property.assignedAgent?.email && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    {property.assignedAgent.email}
+                  </p>
+                )}
+
+                {property.assignedAgent?.phone && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    {property.assignedAgent.phone}
+                  </p>
+                )}
+              </div>
             </div>
 
-            <div>
-              <p className="text-xs text-gray-400">Assigned Agent</p>
-              <p className="mt-1 text-sm font-semibold text-gray-800">
-                {property.assignedAgent?.name || "Unassigned"}
+            <div className="mt-5 space-y-3">
+              <label
+                htmlFor="assigned-agent"
+                className="block text-sm font-medium text-gray-700"
+              >
+                Assign or Reassign Agent
+              </label>
+
+              <select
+                id="assigned-agent"
+                value={selectedAgentId}
+                onChange={(event) => {
+                  setSelectedAgentId(event.target.value);
+                  setAssignmentError("");
+                  setAssignmentSuccess("");
+                }}
+                disabled={agentsLoading || assignmentSaving}
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 disabled:cursor-not-allowed disabled:bg-gray-50"
+              >
+                <option value="">Unassigned</option>
+
+                {agents.map((agent) => (
+                  <option key={agent._id} value={agent._id}>
+                    {agent.name} ({agent.email})
+                  </option>
+                ))}
+              </select>
+
+              {agentsLoading && (
+                <p className="flex items-center gap-2 text-xs text-gray-500">
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  Loading active Agents...
+                </p>
+              )}
+
+              {agentsError && (
+                <p role="alert" className="text-xs text-red-600">
+                  {agentsError}
+                </p>
+              )}
+
+              <p className="text-xs text-gray-500">
+                Select an active Agent or choose Unassigned to remove the
+                current assignment.
               </p>
-              {property.assignedAgent?.email && (
-                <p className="mt-1 text-xs text-gray-500">
-                  {property.assignedAgent.email}
+
+              {assignmentError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {assignmentError}
                 </p>
               )}
-              {property.assignedAgent?.phone && (
-                <p className="mt-1 text-xs text-gray-500">
-                  {property.assignedAgent.phone}
+
+              {assignmentSuccess && (
+                <p role="status" className="text-sm text-green-700">
+                  {assignmentSuccess}
                 </p>
               )}
+
+              <button
+                type="button"
+                onClick={() => void handleSaveAssignment()}
+                disabled={
+                  agentsLoading ||
+                  assignmentSaving ||
+                  selectedAgentId === (property.assignedAgent?._id || "")
+                }
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {assignmentSaving && (
+                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                )}
+
+                {assignmentSaving ? "Saving Assignment..." : "Save Assignment"}
+              </button>
             </div>
           </div>
 

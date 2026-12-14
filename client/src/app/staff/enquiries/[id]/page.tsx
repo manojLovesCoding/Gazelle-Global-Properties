@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Save,
   UserRound,
+  UserX,
 } from "lucide-react";
 
 import {
@@ -26,7 +27,9 @@ import {
 
 import type { Enquiry, EnquiryStatus } from "@/types/enquiry";
 
-import api from "@/lib/axios";
+import { getActiveAgents } from "@/services/user-management.service";
+
+import type { ActiveAgent } from "@/services/user-management.service";
 
 const STATUS_TRANSITIONS: Record<EnquiryStatus, EnquiryStatus[]> = {
   new: ["contacted", "closed"],
@@ -40,14 +43,6 @@ interface AgentOption {
   _id: string;
   name: string;
   email: string;
-}
-
-interface AgentsResponse {
-  success: boolean;
-  message: string;
-  data: {
-    agents: AgentOption[];
-  };
 }
 
 const formatLabel = (value?: string) => {
@@ -152,6 +147,9 @@ export default function StaffEnquiryDetailsPage() {
   const params = useParams<{ id: string }>();
   const enquiryId = params.id;
 
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(false);
+
   const [enquiry, setEnquiry] = useState<Enquiry | null>(null);
   const [agents, setAgents] = useState<AgentOption[]>([]);
 
@@ -163,7 +161,6 @@ export default function StaffEnquiryDetailsPage() {
   const [agentsError, setAgentsError] = useState("");
 
   const [selectedStatus, setSelectedStatus] = useState<EnquiryStatus>("new");
-
   const [internalNotes, setInternalNotes] = useState("");
   const [selectedAgent, setSelectedAgent] = useState("");
 
@@ -173,62 +170,24 @@ export default function StaffEnquiryDetailsPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [actionError, setActionError] = useState("");
 
-  const loadEnquiry = useCallback(async () => {
-    try {
-      setError("");
+  const loadEnquiry = useCallback(
+    async (isRefresh = false) => {
+      const requestId = ++requestIdRef.current;
 
-      const response = await getEnquiryById(enquiryId);
-      const record = response.data.enquiry;
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
 
-      setEnquiry(record);
-      setSelectedStatus(record.status);
-      setInternalNotes(record.internalNotes || "");
-      setSelectedAgent(record.assignedAgent?._id || "");
-    } catch (error) {
-      setEnquiry(null);
-      setError(getErrorMessage(error));
-    }
-  }, [enquiryId]);
-
-  const loadAgents = useCallback(async () => {
-    setAgentsLoading(true);
-    setAgentsError("");
-
-    try {
-      const response = await api.get<AgentsResponse>("/users/active-agents");
-
-      const activeAgents = response.data?.data?.agents;
-
-      setAgents(Array.isArray(activeAgents) ? activeAgents : []);
-    } catch (error) {
-      setAgents([]);
-      setAgentsError(getErrorMessage(error));
-    } finally {
-      setAgentsLoading(false);
-    }
-  }, []);
-
-  const refreshPage = useCallback(async () => {
-    setRefreshing(true);
-    setActionError("");
-    setSuccessMessage("");
-
-    await Promise.all([loadEnquiry(), loadAgents()]);
-
-    setRefreshing(false);
-  }, [loadEnquiry, loadAgents]);
-
-  useEffect(() => {
-    let active = true;
-
-    const fetchEnquiry = async () => {
-      setLoading(true);
       setError("");
 
       try {
         const response = await getEnquiryById(enquiryId);
 
-        if (!active) return;
+        if (!mountedRef.current || requestId !== requestIdRef.current) {
+          return;
+        }
 
         const record = response.data.enquiry;
 
@@ -236,52 +195,78 @@ export default function StaffEnquiryDetailsPage() {
         setSelectedStatus(record.status);
         setInternalNotes(record.internalNotes || "");
         setSelectedAgent(record.assignedAgent?._id || "");
-      } catch (error) {
-        if (active) {
+      } catch (fetchError) {
+        if (!mountedRef.current || requestId !== requestIdRef.current) {
+          return;
+        }
+
+        setError(getErrorMessage(fetchError));
+
+        if (!isRefresh) {
           setEnquiry(null);
-          setError(getErrorMessage(error));
         }
       } finally {
-        if (active) {
+        if (mountedRef.current && requestId === requestIdRef.current) {
           setLoading(false);
+          setRefreshing(false);
         }
       }
-    };
+    },
+    [enquiryId],
+  );
 
-    const fetchAgents = async () => {
-      setAgentsLoading(true);
-      setAgentsError("");
+  const loadAgents = useCallback(async () => {
+    setAgentsLoading(true);
+    setAgentsError("");
 
-      try {
-        const response = await api.get<AgentsResponse>("/users/active-agents");
+    try {
+      const activeAgents = await getActiveAgents();
 
-        if (!active) return;
+      if (!mountedRef.current) return;
 
-        const activeAgents = response.data?.data?.agents;
+      setAgents(
+        activeAgents.map((agent: ActiveAgent) => ({
+          _id: agent._id,
+          name: agent.name,
+          email: agent.email,
+        })),
+      );
+    } catch (fetchError) {
+      if (!mountedRef.current) return;
 
-        setAgents(Array.isArray(activeAgents) ? activeAgents : []);
-      } catch (error) {
-        if (active) {
-          setAgents([]);
-          setAgentsError(getErrorMessage(error));
-        }
-      } finally {
-        if (active) {
-          setAgentsLoading(false);
-        }
+      setAgentsError(getErrorMessage(fetchError));
+    } finally {
+      if (mountedRef.current) {
+        setAgentsLoading(false);
       }
-    };
+    }
+  }, []);
 
-    void fetchEnquiry();
-    void fetchAgents();
+  useEffect(() => {
+    mountedRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      void Promise.all([loadEnquiry(), loadAgents()]);
+    }, 0);
 
     return () => {
-      active = false;
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+      window.clearTimeout(timer);
     };
-  }, [enquiryId]);
+  }, [loadEnquiry, loadAgents]);
+
+  const refreshPage = useCallback(async () => {
+    if (refreshing || saving || assigning) return;
+
+    setActionError("");
+    setSuccessMessage("");
+
+    await Promise.all([loadEnquiry(true), loadAgents()]);
+  }, [refreshing, saving, assigning, loadEnquiry, loadAgents]);
 
   const handleSaveChanges = async () => {
-    if (!enquiry || saving) return;
+    if (!enquiry || saving || assigning) return;
 
     const statusChanged = selectedStatus !== enquiry.status;
     const notesChanged = internalNotes !== (enquiry.internalNotes || "");
@@ -316,15 +301,20 @@ export default function StaffEnquiryDetailsPage() {
       setInternalNotes(updatedEnquiry.internalNotes || "");
 
       setSuccessMessage(response.message || "Enquiry updated successfully.");
-    } catch (error) {
-      setActionError(getErrorMessage(error));
+    } catch (saveError) {
+      setActionError(getErrorMessage(saveError));
     } finally {
       setSaving(false);
     }
   };
 
   const handleAssignAgent = async () => {
-    if (!enquiry || !selectedAgent || assigning) return;
+    if (!enquiry || assigning || saving || agentsLoading || agentsError) return;
+
+    if (!selectedAgent) {
+      setActionError("Please select an Agent.");
+      return;
+    }
 
     if (selectedAgent === enquiry.assignedAgent?._id) {
       setActionError("This Agent is already assigned.");
@@ -340,14 +330,39 @@ export default function StaffEnquiryDetailsPage() {
         assignedAgent: selectedAgent,
       });
 
-      setEnquiry(response.data.enquiry);
-      setSelectedAgent(
-        response.data.enquiry.assignedAgent?._id || selectedAgent,
-      );
+      const updatedEnquiry = response.data.enquiry;
+
+      setEnquiry(updatedEnquiry);
+      setSelectedAgent(updatedEnquiry.assignedAgent?._id || "");
 
       setSuccessMessage(response.message || "Agent assigned successfully.");
-    } catch (error) {
-      setActionError(getErrorMessage(error));
+    } catch (assignError) {
+      setActionError(getErrorMessage(assignError));
+    } finally {
+      setAssigning(false);
+    }
+  };
+
+  const handleUnassignAgent = async () => {
+    if (!enquiry || assigning || saving || !enquiry.assignedAgent) return;
+
+    try {
+      setAssigning(true);
+      setActionError("");
+      setSuccessMessage("");
+
+      const response = await assignEnquiry(enquiryId, {
+        assignedAgent: null,
+      });
+
+      const updatedEnquiry = response.data.enquiry;
+
+      setEnquiry(updatedEnquiry);
+      setSelectedAgent("");
+
+      setSuccessMessage(response.message || "Enquiry unassigned successfully.");
+    } catch (assignError) {
+      setActionError(getErrorMessage(assignError));
     } finally {
       setAssigning(false);
     }
@@ -364,7 +379,7 @@ export default function StaffEnquiryDetailsPage() {
     );
   }
 
-  if (error || !enquiry) {
+  if (!enquiry) {
     return (
       <div className="mx-auto max-w-4xl p-5 py-16 text-center md:p-8">
         <AlertCircle className="mx-auto mb-4 h-12 w-12 text-red-500" />
@@ -380,7 +395,7 @@ export default function StaffEnquiryDetailsPage() {
         <div className="mt-6 flex justify-center gap-3">
           <button
             type="button"
-            onClick={() => void refreshPage()}
+            onClick={() => void loadEnquiry()}
             className="rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143]"
           >
             Try Again
@@ -413,7 +428,6 @@ export default function StaffEnquiryDetailsPage() {
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6 p-5 md:p-8">
-      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <Link
@@ -440,7 +454,7 @@ export default function StaffEnquiryDetailsPage() {
         <button
           type="button"
           onClick={() => void refreshPage()}
-          disabled={refreshing}
+          disabled={refreshing || saving || assigning}
           className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8] disabled:opacity-50"
         >
           <RefreshCw
@@ -450,7 +464,23 @@ export default function StaffEnquiryDetailsPage() {
         </button>
       </div>
 
-      {/* Enquiry heading */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          {error}
+          <button
+            type="button"
+            onClick={() => void loadEnquiry(true)}
+            disabled={refreshing}
+            className="ml-2 font-semibold underline"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm md:p-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
           <div>
@@ -484,7 +514,6 @@ export default function StaffEnquiryDetailsPage() {
         </div>
       </div>
 
-      {/* Messages */}
       {actionError && (
         <div
           role="alert"
@@ -503,7 +532,6 @@ export default function StaffEnquiryDetailsPage() {
         </div>
       )}
 
-      {/* Main information */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <DetailSection
           title="Customer Information"
@@ -580,7 +608,6 @@ export default function StaffEnquiryDetailsPage() {
                   label="Property Purpose"
                   value={formatLabel(enquiry.property.purpose)}
                 />
-
                 <DetailItem
                   label="Enquiry Purpose"
                   value={formatLabel(enquiry.purpose)}
@@ -591,6 +618,7 @@ export default function StaffEnquiryDetailsPage() {
                 <Link
                   href={`/properties/${enquiry.property.slug}`}
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
                 >
                   View Public Property
@@ -621,7 +649,6 @@ export default function StaffEnquiryDetailsPage() {
         </DetailSection>
       </div>
 
-      {/* Customer message */}
       <DetailSection
         title="Customer Message"
         description={
@@ -638,7 +665,6 @@ export default function StaffEnquiryDetailsPage() {
         </div>
       </DetailSection>
 
-      {/* Status and notes */}
       <DetailSection
         title="Enquiry Status and Internal Notes"
         description="Update the enquiry progress and maintain internal records"
@@ -658,7 +684,8 @@ export default function StaffEnquiryDetailsPage() {
               onChange={(event) =>
                 setSelectedStatus(event.target.value as EnquiryStatus)
               }
-              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] sm:max-w-md"
+              disabled={saving || assigning}
+              className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] disabled:bg-gray-50 sm:max-w-md"
             >
               <option value={enquiry.status}>
                 {formatLabel(enquiry.status)} (Current)
@@ -693,8 +720,9 @@ export default function StaffEnquiryDetailsPage() {
               onChange={(event) => setInternalNotes(event.target.value)}
               rows={5}
               maxLength={5000}
+              disabled={saving || assigning}
               placeholder="Add internal follow-up notes, customer discussion details, or next steps..."
-              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32]"
+              className="w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] disabled:bg-gray-50"
             />
 
             <p className="mt-1 text-right text-xs text-gray-400">
@@ -705,7 +733,7 @@ export default function StaffEnquiryDetailsPage() {
           <button
             type="button"
             onClick={() => void handleSaveChanges()}
-            disabled={saving}
+            disabled={saving || assigning}
             className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? (
@@ -718,10 +746,9 @@ export default function StaffEnquiryDetailsPage() {
         </div>
       </DetailSection>
 
-      {/* Agent assignment */}
       <DetailSection
         title="Agent Assignment"
-        description="Assign this enquiry to an active property Agent"
+        description="Assign, reassign, or remove an active property Agent"
       >
         <div className="mb-5 flex items-start gap-3">
           <div className="rounded-lg bg-[#E7EEE8] p-2">
@@ -754,12 +781,12 @@ export default function StaffEnquiryDetailsPage() {
               id="assigned-agent"
               value={selectedAgent}
               onChange={(event) => setSelectedAgent(event.target.value)}
-              disabled={agentsLoading || !!agentsError}
+              disabled={agentsLoading || !!agentsError || assigning || saving}
               className="w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 outline-none focus:border-[#123C32] disabled:cursor-not-allowed disabled:bg-gray-50"
             >
               <option value="">Select an Agent</option>
 
-              {(agents || []).map((agent) => (
+              {agents.map((agent) => (
                 <option key={agent._id} value={agent._id}>
                   {agent.name} ({agent.email})
                 </option>
@@ -776,7 +803,6 @@ export default function StaffEnquiryDetailsPage() {
             {agentsError && (
               <div className="mt-2">
                 <p className="text-xs text-red-600">{agentsError}</p>
-
                 <button
                   type="button"
                   onClick={() => void loadAgents()}
@@ -799,6 +825,7 @@ export default function StaffEnquiryDetailsPage() {
             onClick={() => void handleAssignAgent()}
             disabled={
               assigning ||
+              saving ||
               agentsLoading ||
               !!agentsError ||
               !selectedAgent ||
@@ -811,12 +838,31 @@ export default function StaffEnquiryDetailsPage() {
             ) : (
               <CheckCircle2 className="h-4 w-4" />
             )}
-            {assigning ? "Assigning..." : "Assign Agent"}
+            {assigning
+              ? "Updating..."
+              : enquiry.assignedAgent
+                ? "Reassign Agent"
+                : "Assign Agent"}
           </button>
+
+          {enquiry.assignedAgent && (
+            <button
+              type="button"
+              onClick={() => void handleUnassignAgent()}
+              disabled={assigning || saving}
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-5 py-3 text-sm font-medium text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {assigning ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserX className="h-4 w-4" />
+              )}
+              Unassign
+            </button>
+          )}
         </div>
       </DetailSection>
 
-      {/* Timeline */}
       <DetailSection
         title="Enquiry Record Timeline"
         description="Record creation and last modification information"
@@ -850,7 +896,6 @@ export default function StaffEnquiryDetailsPage() {
         </div>
       </DetailSection>
 
-      {/* Footer */}
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
         <Link
           href="/staff/enquiries"

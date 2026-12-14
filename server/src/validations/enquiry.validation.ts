@@ -81,7 +81,7 @@ export const updateEnquirySchema = z.object({
 );
 
 export const assignEnquirySchema = z.object({
-  assignedAgent: objectIdSchema,
+  assignedAgent: objectIdSchema.nullable(),
 }).strict();
 
 export const enquiryQuerySchema = z.object({

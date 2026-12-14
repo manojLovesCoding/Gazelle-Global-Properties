@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -86,6 +86,13 @@ const PROPERTY_STATUSES: {
 
 const ITEMS_PER_PAGE = 10;
 
+const INITIAL_FILTERS: StaffPropertyFilters = {
+  page: 1,
+  limit: ITEMS_PER_PAGE,
+  sortBy: "createdAt",
+  sortOrder: "desc",
+};
+
 const formatPrice = (property: StaffProperty): string => {
   const amount = property.price.amount;
   const currency = property.price.currency || "INR";
@@ -127,6 +134,7 @@ export default function StaffPropertiesPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [search, setSearch] = useState("");
   const [purpose, setPurpose] = useState<PropertyPurpose | "">("");
@@ -134,47 +142,33 @@ export default function StaffPropertiesPage() {
   const [propertyType, setPropertyType] = useState<PropertyType | "">("");
   const [status, setStatus] = useState<StaffPropertyStatus | "">("");
 
-  const [appliedFilters, setAppliedFilters] = useState<StaffPropertyFilters>({
-    page: 1,
-    limit: ITEMS_PER_PAGE,
-    sortBy: "createdAt",
-    sortOrder: "desc",
-  });
+  const [appliedFilters, setAppliedFilters] =
+    useState<StaffPropertyFilters>(INITIAL_FILTERS);
 
-  const loadProperties = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getStaffProperties(appliedFilters);
-
-      setProperties(response.data.properties);
-      setPagination(response.data.pagination);
-    } catch {
-      setError("Unable to load properties. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters]);
+  const loadProperties = useCallback(() => {
+    setError("");
+    setLoading(true);
+    setReloadKey((previous) => previous + 1);
+  }, []);
 
   useEffect(() => {
     let active = true;
 
     const fetchProperties = async () => {
-      try {
-        setLoading(true);
+      setLoading(true);
+      setError("");
 
+      try {
         const response = await getStaffProperties(appliedFilters);
 
         if (!active) return;
 
-        setError("");
         setProperties(response.data.properties);
         setPagination(response.data.pagination);
       } catch {
-        if (active) {
-          setError("Unable to load properties. Please try again.");
-        }
+        if (!active) return;
+
+        setError("Unable to load properties. Please try again.");
       } finally {
         if (active) {
           setLoading(false);
@@ -187,13 +181,12 @@ export default function StaffPropertiesPage() {
     return () => {
       active = false;
     };
-  }, [appliedFilters]);
+  }, [appliedFilters, reloadKey]);
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    setLoading(true);
-    setError("");
+    if (loading) return;
 
     setAppliedFilters({
       search: search.trim() || undefined,
@@ -209,28 +202,26 @@ export default function StaffPropertiesPage() {
   };
 
   const handleReset = () => {
+    if (loading) return;
+
     setSearch("");
     setPurpose("");
     setCategory("");
     setPropertyType("");
     setStatus("");
 
-    setLoading(true);
-    setError("");
-
-    setAppliedFilters({
-      page: 1,
-      limit: ITEMS_PER_PAGE,
-      sortBy: "createdAt",
-      sortOrder: "desc",
-    });
+    setAppliedFilters(INITIAL_FILTERS);
   };
 
   const handlePageChange = (page: number) => {
-    if (page < 1 || page > pagination.totalPages) return;
-
-    setLoading(true);
-    setError("");
+    if (
+      loading ||
+      page < 1 ||
+      page > pagination.totalPages ||
+      page === pagination.currentPage
+    ) {
+      return;
+    }
 
     setAppliedFilters((previous) => ({
       ...previous,
@@ -266,19 +257,22 @@ export default function StaffPropertiesPage() {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
-            onClick={() => void loadProperties()}
+            onClick={loadProperties}
             disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw
+              aria-hidden="true"
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+            />
             Refresh
           </button>
 
           <Link
             href="/staff/properties/new"
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2"
           >
-            <Plus className="h-4 w-4" />
+            <Plus aria-hidden="true" className="h-4 w-4" />
             Add Property
           </Link>
         </div>
@@ -296,7 +290,10 @@ export default function StaffPropertiesPage() {
             </div>
 
             <div className="rounded-xl bg-[#E7EEE8] p-3">
-              <Building2 className="h-6 w-6 text-[#123C32]" />
+              <Building2
+                aria-hidden="true"
+                className="h-6 w-6 text-[#123C32]"
+              />
             </div>
           </div>
         </div>
@@ -314,7 +311,7 @@ export default function StaffPropertiesPage() {
             </div>
 
             <div className="rounded-xl bg-[#F7F5EF] p-3">
-              <Filter className="h-6 w-6 text-[#C6A15B]" />
+              <Filter aria-hidden="true" className="h-6 w-6 text-[#C6A15B]" />
             </div>
           </div>
         </div>
@@ -322,7 +319,7 @@ export default function StaffPropertiesPage() {
 
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm md:p-6">
         <div className="mb-5 flex items-center gap-2">
-          <Filter className="h-5 w-5 text-[#C6A15B]" />
+          <Filter aria-hidden="true" className="h-5 w-5 text-[#C6A15B]" />
 
           <h3 className="font-semibold text-[#123C32]">
             Search and Filter Properties
@@ -340,7 +337,10 @@ export default function StaffPropertiesPage() {
               </label>
 
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                />
 
                 <input
                   id="property-search"
@@ -367,7 +367,7 @@ export default function StaffPropertiesPage() {
                 onChange={(event) =>
                   setPurpose(event.target.value as PropertyPurpose | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
               >
                 <option value="">All Purposes</option>
 
@@ -393,7 +393,7 @@ export default function StaffPropertiesPage() {
                 onChange={(event) =>
                   setCategory(event.target.value as PropertyCategory | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
               >
                 <option value="">All Categories</option>
 
@@ -419,7 +419,7 @@ export default function StaffPropertiesPage() {
                 onChange={(event) =>
                   setPropertyType(event.target.value as PropertyType | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
               >
                 <option value="">All Property Types</option>
 
@@ -445,7 +445,7 @@ export default function StaffPropertiesPage() {
                 onChange={(event) =>
                   setStatus(event.target.value as StaffPropertyStatus | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
               >
                 <option value="">All Statuses</option>
 
@@ -461,16 +461,18 @@ export default function StaffPropertiesPage() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <Search className="h-4 w-4" />
+              <Search aria-hidden="true" className="h-4 w-4" />
               Apply Filters
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+              disabled={loading}
+              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             >
               Reset Filters
             </button>
@@ -498,16 +500,23 @@ export default function StaffPropertiesPage() {
         </div>
 
         {error && (
-          <div className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div
+            role="alert"
+            className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4"
+          >
+            <AlertCircle
+              aria-hidden="true"
+              className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+            />
 
             <div className="flex-1">
               <p className="text-sm font-medium text-red-700">{error}</p>
 
               <button
                 type="button"
-                onClick={() => void loadProperties()}
-                className="mt-2 text-xs font-semibold text-red-700 underline"
+                onClick={loadProperties}
+                disabled={loading}
+                className="mt-2 rounded text-xs font-semibold text-red-700 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
               >
                 Try again
               </button>
@@ -516,9 +525,16 @@ export default function StaffPropertiesPage() {
         )}
 
         {loading ? (
-          <div className="flex min-h-72 items-center justify-center">
+          <div
+            className="flex min-h-72 items-center justify-center"
+            role="status"
+            aria-live="polite"
+          >
             <div className="flex items-center gap-3 text-[#123C32]">
-              <LoaderCircle className="h-6 w-6 animate-spin" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="h-6 w-6 animate-spin"
+              />
 
               <span className="text-sm">Loading properties...</span>
             </div>
@@ -526,7 +542,10 @@ export default function StaffPropertiesPage() {
         ) : !error && properties.length === 0 ? (
           <div className="flex min-h-72 flex-col items-center justify-center px-5 text-center">
             <div className="mb-4 rounded-full bg-[#E7EEE8] p-4">
-              <Building2 className="h-8 w-8 text-[#123C32]" />
+              <Building2
+                aria-hidden="true"
+                className="h-8 w-8 text-[#123C32]"
+              />
             </div>
 
             <h4 className="font-semibold text-[#123C32]">
@@ -540,9 +559,9 @@ export default function StaffPropertiesPage() {
 
             <Link
               href="/staff/properties/new"
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C6A15B] focus-visible:ring-offset-2"
             >
-              <Plus className="h-4 w-4" />
+              <Plus aria-hidden="true" className="h-4 w-4" />
               Add Property
             </Link>
           </div>
@@ -552,11 +571,21 @@ export default function StaffPropertiesPage() {
               <table className="w-full min-w-[950px] border-collapse text-left">
                 <thead className="bg-[#F7F5EF]">
                   <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    <th className="px-5 py-4 md:px-6">Property</th>
-                    <th className="px-5 py-4">Purpose / Type</th>
-                    <th className="px-5 py-4">Price</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4 text-right">Action</th>
+                    <th scope="col" className="px-5 py-4 md:px-6">
+                      Property
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Purpose / Type
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Price
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Status
+                    </th>
+                    <th scope="col" className="px-5 py-4 text-right">
+                      Action
+                    </th>
                   </tr>
                 </thead>
 
@@ -585,7 +614,10 @@ export default function StaffPropertiesPage() {
                                 />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center">
-                                  <Building2 className="h-7 w-7 text-[#123C32]/40" />
+                                  <Building2
+                                    aria-hidden="true"
+                                    className="h-7 w-7 text-[#123C32]/40"
+                                  />
                                 </div>
                               )}
                             </div>
@@ -596,7 +628,10 @@ export default function StaffPropertiesPage() {
                               </p>
 
                               <div className="mt-1 flex items-center gap-1 text-xs text-gray-500">
-                                <MapPin className="h-3 w-3 shrink-0" />
+                                <MapPin
+                                  aria-hidden="true"
+                                  className="h-3 w-3 shrink-0"
+                                />
 
                                 <span className="truncate">
                                   {property.location.locality
@@ -642,9 +677,10 @@ export default function StaffPropertiesPage() {
                         <td className="px-5 py-4 text-right">
                           <Link
                             href={`/staff/properties/${property._id}`}
-                            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8]"
+                            aria-label={`Manage ${property.title}`}
+                            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye aria-hidden="true" className="h-4 w-4" />
                             Manage
                           </Link>
                         </td>
@@ -667,9 +703,9 @@ export default function StaffPropertiesPage() {
                   type="button"
                   onClick={() => handlePageChange(pagination.currentPage - 1)}
                   disabled={!pagination.hasPreviousPage || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                   Previous
                 </button>
 
@@ -677,10 +713,10 @@ export default function StaffPropertiesPage() {
                   type="button"
                   onClick={() => handlePageChange(pagination.currentPage + 1)}
                   disabled={!pagination.hasNextPage || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
                 </button>
               </div>
             </div>

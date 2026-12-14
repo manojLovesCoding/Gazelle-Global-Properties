@@ -285,6 +285,17 @@ export const updateEnquiry: RequestHandler = async (req, res, next) => {
 
     await enquiry.save();
 
+    await enquiry.populate([
+      {
+        path: "property",
+        select: "title slug purpose location",
+      },
+      {
+        path: "assignedAgent",
+        select: "name email",
+      },
+    ]);
+
     res.status(200).json({
       success: true,
       message: "Enquiry updated successfully.",
@@ -297,7 +308,7 @@ export const updateEnquiry: RequestHandler = async (req, res, next) => {
   }
 };
 
-// Assign an enquiry to an active Agent.
+// Assign, reassign, or unassign an enquiry.
 export const assignEnquiry: RequestHandler = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -321,28 +332,46 @@ export const assignEnquiry: RequestHandler = async (req, res, next) => {
       throw new ApiError(404, "Enquiry not found.");
     }
 
-    const agent = await User.findOne({
-      _id: validation.data.assignedAgent,
-      role: "agent",
-      isActive: true,
-    }).select("_id");
+    const { assignedAgent } = validation.data;
 
-    if (!agent) {
-      throw new ApiError(
-        400,
-        "The selected Agent does not exist or is inactive.",
-      );
+    if (assignedAgent === null) {
+      enquiry.assignedAgent = null;
+    } else {
+      const agent = await User.findOne({
+        _id: assignedAgent,
+        role: "agent",
+        isActive: true,
+      }).select("_id");
+
+      if (!agent) {
+        throw new ApiError(
+          400,
+          "The selected Agent does not exist or is inactive.",
+        );
+      }
+
+      enquiry.assignedAgent = agent._id;
     }
-
-    enquiry.assignedAgent = agent._id;
 
     await enquiry.save();
 
-    await enquiry.populate("assignedAgent", "name email");
+    await enquiry.populate([
+      {
+        path: "property",
+        select: "title slug purpose location",
+      },
+      {
+        path: "assignedAgent",
+        select: "name email",
+      },
+    ]);
 
     res.status(200).json({
       success: true,
-      message: "Enquiry assigned successfully.",
+      message:
+        assignedAgent === null
+          ? "Enquiry unassigned successfully."
+          : "Enquiry assigned successfully.",
       data: {
         enquiry,
       },

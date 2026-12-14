@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -68,84 +68,84 @@ export default function AgentEnquiryDetailsPage() {
   const params = useParams<{ id: string }>();
   const enquiryId = params.id;
 
+  const requestIdRef = useRef(0);
+
   const [enquiry, setEnquiry] = useState<Enquiry | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [error, setError] = useState("");
+  const [refreshError, setRefreshError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
 
   const [selectedStatus, setSelectedStatus] = useState<EnquiryStatus>("new");
-
   const [internalNotes, setInternalNotes] = useState("");
 
-  const loadEnquiry = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
+  const loadEnquiry = useCallback(
+    async (isRefresh = false) => {
+      const requestId = ++requestIdRef.current;
 
-      const response = await getEnquiryById(enquiryId);
-      const enquiryData = response.data.enquiry;
-
-      setEnquiry(enquiryData);
-      setSelectedStatus(enquiryData.status);
-      setInternalNotes(enquiryData.internalNotes || "");
-    } catch {
-      setError(
-        "Unable to load this enquiry. It may not exist or may not be assigned to your account.",
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [enquiryId]);
-
-  useEffect(() => {
-    let active = true;
-
-    const fetchEnquiry = async () => {
-      try {
+      if (isRefresh) {
+        setRefreshing(true);
+        setRefreshError("");
+      } else {
         setLoading(true);
         setError("");
+      }
 
+      try {
         const response = await getEnquiryById(enquiryId);
 
-        if (!active) return;
+        if (requestId !== requestIdRef.current) return;
 
         const enquiryData = response.data.enquiry;
 
         setEnquiry(enquiryData);
         setSelectedStatus(enquiryData.status);
         setInternalNotes(enquiryData.internalNotes || "");
+        setError("");
+        setRefreshError("");
       } catch {
-        if (!active) return;
+        if (requestId !== requestIdRef.current) return;
 
-        setError(
-          "Unable to load this enquiry. It may not exist or may not be assigned to your account.",
-        );
+        if (isRefresh) {
+          setRefreshError(
+            "Unable to refresh enquiry details. Please try again.",
+          );
+        } else {
+          setError(
+            "Unable to load this enquiry. It may not exist or may not be assigned to your account.",
+          );
+        }
       } finally {
-        if (active) {
+        if (requestId === requestIdRef.current) {
           setLoading(false);
+          setRefreshing(false);
         }
       }
-    };
+    },
+    [enquiryId],
+  );
 
-    void fetchEnquiry();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadEnquiry();
+    }, 0);
 
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      requestIdRef.current += 1;
     };
-  }, [enquiryId]);
+  }, [loadEnquiry]);
 
   const handleRefresh = () => {
-    setRefreshing(true);
-    void loadEnquiry();
+    void loadEnquiry(true);
   };
 
   const handleSave = async () => {
-    if (!enquiry) return;
+    if (!enquiry || saving) return;
 
     setSaving(true);
     setSaveError("");
@@ -211,7 +211,7 @@ export default function AgentEnquiryDetailsPage() {
       <div className="mx-auto max-w-3xl space-y-5 p-5 md:p-8">
         <Link
           href="/agent/enquiries"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#123C32] hover:text-[#C6A15B]"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#123C32] hover:text-[#C6A15B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
         >
           <ArrowLeft size={17} />
           Back to My Enquiries
@@ -231,11 +231,18 @@ export default function AgentEnquiryDetailsPage() {
           <button
             type="button"
             onClick={handleRefresh}
-            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+            disabled={refreshing}
+            className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <RefreshCw size={16} />
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
             Try Again
           </button>
+
+          {refreshError && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {refreshError}
+            </p>
+          )}
         </div>
       </div>
     );
@@ -248,7 +255,7 @@ export default function AgentEnquiryDetailsPage() {
         <div>
           <Link
             href="/agent/enquiries"
-            className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32]"
+            className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
           >
             <ArrowLeft size={16} />
             Back to My Enquiries
@@ -280,6 +287,16 @@ export default function AgentEnquiryDetailsPage() {
           Refresh
         </button>
       </div>
+
+      {refreshError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-red-100 bg-red-50 p-4"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <p className="text-sm text-red-700">{refreshError}</p>
+        </div>
+      )}
 
       {/* Status and reference */}
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
@@ -349,7 +366,7 @@ export default function AgentEnquiryDetailsPage() {
 
                 <a
                   href={`tel:${enquiry.phone}`}
-                  className="mt-2 inline-flex items-center gap-2 text-sm font-medium text-[#123C32] hover:text-[#C6A15B]"
+                  className="mt-2 inline-flex items-center gap-2 text-sm font-medium text-[#123C32] hover:text-[#C6A15B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
                 >
                   <Phone size={15} />
                   {enquiry.phone}
@@ -363,7 +380,7 @@ export default function AgentEnquiryDetailsPage() {
 
                 <a
                   href={`mailto:${enquiry.email}`}
-                  className="mt-2 inline-flex items-center gap-2 break-all text-sm font-medium text-[#123C32] hover:text-[#C6A15B]"
+                  className="mt-2 inline-flex items-center gap-2 break-all text-sm font-medium text-[#123C32] hover:text-[#C6A15B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
                 >
                   <Mail size={15} />
                   {enquiry.email}
@@ -406,7 +423,8 @@ export default function AgentEnquiryDetailsPage() {
                       <Link
                         href={`/properties/${enquiry.property.slug}`}
                         target="_blank"
-                        className="mt-2 inline-block text-base font-semibold text-[#123C32] transition hover:text-[#C6A15B]"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-block text-base font-semibold text-[#123C32] transition hover:text-[#C6A15B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
                       >
                         {enquiry.property.title}
                       </Link>
@@ -544,7 +562,7 @@ export default function AgentEnquiryDetailsPage() {
                     setSelectedStatus(event.target.value as EnquiryStatus)
                   }
                   disabled={saving}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none transition focus:border-[#123C32] disabled:cursor-not-allowed disabled:bg-gray-50"
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none transition focus:border-[#123C32] focus-visible:ring-2 focus-visible:ring-[#123C32]/20 disabled:cursor-not-allowed disabled:bg-gray-50"
                 >
                   {availableStatuses.map((status) => (
                     <option key={status} value={status}>
@@ -575,7 +593,7 @@ export default function AgentEnquiryDetailsPage() {
                   disabled={saving}
                   maxLength={5000}
                   placeholder="Add follow-up notes, customer preferences or discussion details..."
-                  className="w-full resize-y rounded-lg border border-gray-200 px-3 py-3 text-sm leading-6 outline-none transition focus:border-[#123C32] disabled:cursor-not-allowed disabled:bg-gray-50"
+                  className="w-full resize-y rounded-lg border border-gray-200 px-3 py-3 text-sm leading-6 outline-none transition focus:border-[#123C32] focus-visible:ring-2 focus-visible:ring-[#123C32]/20 disabled:cursor-not-allowed disabled:bg-gray-50"
                 />
 
                 <p className="mt-1 text-right text-xs text-gray-400">
@@ -585,7 +603,10 @@ export default function AgentEnquiryDetailsPage() {
 
               {/* Feedback */}
               {saveError && (
-                <div className="flex items-start gap-2 rounded-lg border border-red-100 bg-red-50 p-3">
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-lg border border-red-100 bg-red-50 p-3"
+                >
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
 
                   <p className="text-xs leading-5 text-red-700">{saveError}</p>
@@ -593,7 +614,10 @@ export default function AgentEnquiryDetailsPage() {
               )}
 
               {successMessage && (
-                <div className="flex items-start gap-2 rounded-lg border border-green-100 bg-green-50 p-3">
+                <div
+                  role="status"
+                  className="flex items-start gap-2 rounded-lg border border-green-100 bg-green-50 p-3"
+                >
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
 
                   <p className="text-xs leading-5 text-green-700">
@@ -707,7 +731,7 @@ export default function AgentEnquiryDetailsPage() {
       <div className="border-t border-gray-200 pt-5">
         <Link
           href="/agent/enquiries"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#123C32] transition hover:text-[#C6A15B]"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#123C32] transition hover:text-[#C6A15B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
         >
           <ArrowLeft size={16} />
           Back to My Enquiries

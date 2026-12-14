@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { FormEvent } from "react";
 import {
@@ -75,28 +75,30 @@ const formatDate = (value: string): string => {
   }).format(date);
 };
 
-export default function AgentEnquiriesPage() {
-  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+const EMPTY_PAGINATION = {
+  total: 0,
+  page: 1,
+  limit: ITEMS_PER_PAGE,
+  totalPages: 0,
+  hasNextPage: false,
+  hasPreviousPage: false,
+};
 
-  const [pagination, setPagination] = useState({
-    total: 0,
-    page: 1,
-    limit: ITEMS_PER_PAGE,
-    totalPages: 0,
-    hasNextPage: false,
-    hasPreviousPage: false,
-  });
+export default function AgentEnquiriesPage() {
+  const requestIdRef = useRef(0);
+  const mountedRef = useRef(false);
+
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [pagination, setPagination] = useState(EMPTY_PAGINATION);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
-  // Filter input values.
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<EnquiryStatus | "">("");
   const [purpose, setPurpose] = useState<EnquiryPurpose | "">("");
 
-  // Filters currently applied to the API request.
   const [appliedFilters, setAppliedFilters] = useState<EnquiryFilters>({
     page: 1,
     limit: ITEMS_PER_PAGE,
@@ -104,38 +106,49 @@ export default function AgentEnquiriesPage() {
     sortOrder: "desc",
   });
 
-  useEffect(() => {
-    let active = true;
+  const loadEnquiries = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
 
-    const loadEnquiries = async () => {
-      try {
-        setLoading(true);
-        setError("");
+    setLoading(true);
+    setError("");
 
-        const response = await getEnquiries(appliedFilters);
+    try {
+      const response = await getEnquiries(appliedFilters);
 
-        if (!active) return;
-
-        setEnquiries(response.data.enquiries);
-        setPagination(response.data.pagination);
-      } catch {
-        if (!active) return;
-
-        setError("Unable to load your enquiries. Please try again.");
-        setEnquiries([]);
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
       }
-    };
 
-    void loadEnquiries();
+      setEnquiries(response.data.enquiries);
+      setPagination(response.data.pagination);
+    } catch {
+      if (!mountedRef.current || requestId !== requestIdRef.current) {
+        return;
+      }
+
+      setError("Unable to load your enquiries. Please try again.");
+      setEnquiries([]);
+      setPagination(EMPTY_PAGINATION);
+    } finally {
+      if (mountedRef.current && requestId === requestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [appliedFilters]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    const timer = window.setTimeout(() => {
+      void loadEnquiries();
+    }, 0);
 
     return () => {
-      active = false;
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+      window.clearTimeout(timer);
     };
-  }, [appliedFilters, refreshKey]);
+  }, [loadEnquiries, refreshKey]);
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -165,7 +178,9 @@ export default function AgentEnquiriesPage() {
   };
 
   const handlePageChange = (page: number) => {
-    if (page < 1 || page > pagination.totalPages) return;
+    if (loading || page < 1 || page > pagination.totalPages) {
+      return;
+    }
 
     setAppliedFilters((previous) => ({
       ...previous,
@@ -174,7 +189,9 @@ export default function AgentEnquiriesPage() {
   };
 
   const handleRefresh = () => {
-    setRefreshKey((previous) => previous + 1);
+    if (!loading) {
+      setRefreshKey((previous) => previous + 1);
+    }
   };
 
   const hasActiveFilters = Boolean(
@@ -183,7 +200,6 @@ export default function AgentEnquiriesPage() {
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-6 p-5 md:p-8">
-      {/* Page heading */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#C6A15B]">
@@ -210,13 +226,11 @@ export default function AgentEnquiriesPage() {
         </button>
       </div>
 
-      {/* Summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-500">Total Assigned Enquiries</p>
-
               <p className="mt-2 text-3xl font-semibold text-[#123C32]">
                 {pagination.total}
               </p>
@@ -232,7 +246,6 @@ export default function AgentEnquiriesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-gray-500">Current Page</p>
-
               <p className="mt-2 text-3xl font-semibold text-[#123C32]">
                 {pagination.totalPages > 0
                   ? `${pagination.page} / ${pagination.totalPages}`
@@ -247,11 +260,9 @@ export default function AgentEnquiriesPage() {
         </div>
       </div>
 
-      {/* Filters */}
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm md:p-6">
         <div className="mb-5 flex items-center gap-2">
           <Filter className="h-5 w-5 text-[#C6A15B]" />
-
           <h3 className="font-semibold text-[#123C32]">
             Search and Filter Enquiries
           </h3>
@@ -259,7 +270,6 @@ export default function AgentEnquiriesPage() {
 
         <form onSubmit={handleSearch}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {/* Search */}
             <div>
               <label
                 htmlFor="enquiry-search"
@@ -282,7 +292,6 @@ export default function AgentEnquiriesPage() {
               </div>
             </div>
 
-            {/* Status */}
             <div>
               <label
                 htmlFor="enquiry-status"
@@ -300,7 +309,6 @@ export default function AgentEnquiriesPage() {
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
               >
                 <option value="">All Statuses</option>
-
                 {ENQUIRY_STATUSES.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
@@ -309,7 +317,6 @@ export default function AgentEnquiriesPage() {
               </select>
             </div>
 
-            {/* Purpose */}
             <div>
               <label
                 htmlFor="enquiry-purpose"
@@ -327,7 +334,6 @@ export default function AgentEnquiriesPage() {
                 className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
               >
                 <option value="">All Purposes</option>
-
                 {ENQUIRY_PURPOSES.map((item) => (
                   <option key={item.value} value={item.value}>
                     {item.label}
@@ -340,7 +346,8 @@ export default function AgentEnquiriesPage() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+              disabled={loading}
+              className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:opacity-50"
             >
               <Search className="h-4 w-4" />
               Apply Filters
@@ -349,7 +356,8 @@ export default function AgentEnquiriesPage() {
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+              disabled={loading}
+              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
             >
               Reset Filters
             </button>
@@ -361,14 +369,12 @@ export default function AgentEnquiriesPage() {
         </form>
       </div>
 
-      {/* Enquiry table */}
       <div className="overflow-hidden rounded-xl border border-[#123C32]/10 bg-white shadow-sm">
         <div className="flex flex-col justify-between gap-2 border-b border-gray-100 px-5 py-5 sm:flex-row sm:items-center md:px-6">
           <div>
             <h3 className="font-semibold text-[#123C32]">
               My Assigned Enquiries
             </h3>
-
             <p className="mt-1 text-xs text-gray-500">
               {pagination.total} enquiries assigned to you
             </p>
@@ -380,16 +386,19 @@ export default function AgentEnquiriesPage() {
         </div>
 
         {error && (
-          <div className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4">
+          <div
+            role="alert"
+            className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4"
+          >
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
 
             <div className="flex-1">
               <p className="text-sm font-medium text-red-700">{error}</p>
-
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="mt-2 text-xs font-semibold text-red-700 underline"
+                disabled={loading}
+                className="mt-2 text-xs font-semibold text-red-700 underline disabled:opacity-50"
               >
                 Try again
               </button>
@@ -401,7 +410,6 @@ export default function AgentEnquiriesPage() {
           <div className="flex min-h-72 items-center justify-center">
             <div className="flex items-center gap-3 text-[#123C32]">
               <LoaderCircle className="h-6 w-6 animate-spin" />
-
               <span className="text-sm">Loading enquiries...</span>
             </div>
           </div>
@@ -412,7 +420,6 @@ export default function AgentEnquiriesPage() {
             </div>
 
             <h4 className="font-semibold text-[#123C32]">No enquiries found</h4>
-
             <p className="mt-2 max-w-md text-sm text-gray-500">
               No enquiries match your current search or filters. Assigned
               enquiries will appear here when available.
@@ -424,17 +431,24 @@ export default function AgentEnquiriesPage() {
               <table className="w-full min-w-[950px] border-collapse text-left">
                 <thead className="bg-[#F7F5EF]">
                   <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    <th className="px-5 py-4 md:px-6">Customer</th>
-
-                    <th className="px-5 py-4">Property / Enquiry</th>
-
-                    <th className="px-5 py-4">Purpose</th>
-
-                    <th className="px-5 py-4">Status</th>
-
-                    <th className="px-5 py-4">Received</th>
-
-                    <th className="px-5 py-4 text-right">Action</th>
+                    <th scope="col" className="px-5 py-4 md:px-6">
+                      Customer
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Property / Enquiry
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Purpose
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Status
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Received
+                    </th>
+                    <th scope="col" className="px-5 py-4 text-right">
+                      Action
+                    </th>
                   </tr>
                 </thead>
 
@@ -454,27 +468,22 @@ export default function AgentEnquiriesPage() {
                         key={enquiry._id}
                         className="transition hover:bg-[#F7F5EF]/60"
                       >
-                        {/* Customer */}
                         <td className="px-5 py-4 md:px-6">
                           <p className="text-sm font-semibold text-[#123C32]">
                             {enquiry.customerName}
                           </p>
-
                           <p className="mt-1 text-xs text-gray-500">
                             {enquiry.email}
                           </p>
-
                           <p className="mt-1 text-xs text-gray-400">
                             {enquiry.phone}
                           </p>
                         </td>
 
-                        {/* Property / General Enquiry */}
                         <td className="px-5 py-4">
                           <p className="max-w-xs truncate text-sm font-medium text-gray-700">
                             {enquiry.property?.title || "General Contact"}
                           </p>
-
                           <p className="mt-1 max-w-xs truncate text-xs text-gray-400">
                             {enquiry.property
                               ? location || "Location unavailable"
@@ -482,14 +491,12 @@ export default function AgentEnquiriesPage() {
                           </p>
                         </td>
 
-                        {/* Purpose */}
                         <td className="px-5 py-4">
                           <span className="text-sm font-medium text-gray-700">
                             {formatPurpose(enquiry.purpose)}
                           </span>
                         </td>
 
-                        {/* Status */}
                         <td className="px-5 py-4">
                           <span
                             className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium ${STATUS_STYLES[enquiry.status]}`}
@@ -498,20 +505,18 @@ export default function AgentEnquiriesPage() {
                           </span>
                         </td>
 
-                        {/* Received */}
                         <td className="px-5 py-4">
                           <span className="whitespace-nowrap text-xs text-gray-500">
                             {formatDate(enquiry.createdAt)}
                           </span>
                         </td>
 
-                        {/* Action */}
                         <td className="px-5 py-4 text-right">
                           <Link
                             href={`/agent/enquiries/${enquiry._id}`}
-                            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8]"
+                            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-4 w-4" aria-hidden="true" />
                             View
                           </Link>
                         </td>
@@ -522,7 +527,6 @@ export default function AgentEnquiriesPage() {
               </table>
             </div>
 
-            {/* Pagination */}
             <div className="flex flex-col justify-between gap-4 border-t border-gray-100 px-5 py-4 sm:flex-row sm:items-center md:px-6">
               <p className="text-xs text-gray-500">
                 Page {pagination.page} of {pagination.totalPages || 1}

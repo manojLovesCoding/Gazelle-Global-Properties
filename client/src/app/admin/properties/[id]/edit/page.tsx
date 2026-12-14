@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
@@ -10,6 +9,7 @@ import {
   Save,
   AlertCircle,
   CheckCircle2,
+  UserRound,
 } from "lucide-react";
 import { isAxiosError } from "axios";
 
@@ -18,9 +18,10 @@ import {
   updateAdminProperty,
 } from "@/services/admin-property.service";
 
-import type {
-  UpdateAdminPropertyInput,
-} from "@/services/admin-property.service";
+import type { UpdateAdminPropertyInput } from "@/services/admin-property.service";
+
+import { getTeamMembers } from "@/services/user-management.service";
+import type { TeamMemberListItem } from "@/types/user-management";
 
 import type {
   PropertyPurpose,
@@ -152,15 +153,12 @@ const facingOptions = [
 const inputClass =
   "w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10";
 
-const labelClass =
-  "mb-2 block text-sm font-medium text-[#252B27]";
+const labelClass = "mb-2 block text-sm font-medium text-[#252B27]";
 
 const sectionClass =
   "rounded-xl border border-[#123C32]/10 bg-white p-6 shadow-sm";
 
-const parseOptionalNumber = (
-  value: string,
-): number | undefined => {
+const parseOptionalNumber = (value: string): number | undefined => {
   if (value.trim() === "") return undefined;
 
   const parsed = Number(value);
@@ -194,9 +192,15 @@ export default function EditPropertyPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  // Agent assignment
+  const [agents, setAgents] = useState<TeamMemberListItem[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [agentsError, setAgentsError] = useState("");
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [currentAgentName, setCurrentAgentName] = useState("");
+  const [currentAgentEmail, setCurrentAgentEmail] = useState("");
 
-  const canManageFeatured =
-    user?.role === "admin" || user?.role === "staff";
+  const canManageFeatured = user?.role === "admin" || user?.role === "staff";
 
   useEffect(() => {
     if (authLoading || !user || !propertyId) return;
@@ -209,6 +213,10 @@ export default function EditPropertyPage() {
         const property = response.data.property;
 
         if (!active) return;
+
+        setSelectedAgentId(property.assignedAgent?._id ?? "");
+        setCurrentAgentName(property.assignedAgent?.name ?? "");
+        setCurrentAgentEmail(property.assignedAgent?.email ?? "");
 
         setForm({
           title: property.title ?? "",
@@ -256,17 +264,11 @@ export default function EditPropertyPage() {
           areaUnit: property.area.unit ?? "sqft",
 
           bedrooms:
-            property.bedrooms !== undefined
-              ? String(property.bedrooms)
-              : "",
+            property.bedrooms !== undefined ? String(property.bedrooms) : "",
           bathrooms:
-            property.bathrooms !== undefined
-              ? String(property.bathrooms)
-              : "",
+            property.bathrooms !== undefined ? String(property.bathrooms) : "",
           balconies:
-            property.balconies !== undefined
-              ? String(property.balconies)
-              : "",
+            property.balconies !== undefined ? String(property.balconies) : "",
           furnishing: property.furnishing ?? "",
           facing: property.facing ?? "",
           floorNumber:
@@ -303,6 +305,45 @@ export default function EditPropertyPage() {
     };
   }, [authLoading, user, propertyId]);
 
+  // Load active Agents for assignment.
+  useEffect(() => {
+    if (authLoading || !user || user.role !== "admin") return;
+
+    let active = true;
+
+    const fetchAgents = async () => {
+      try {
+        setAgentsLoading(true);
+        setAgentsError("");
+
+        const response = await getTeamMembers({
+          role: "agent",
+          status: "active",
+          page: 1,
+          limit: 100,
+        });
+
+        if (active) {
+          setAgents(response.data.users);
+        }
+      } catch (err) {
+        if (active) {
+          setAgentsError(getErrorMessage(err));
+        }
+      } finally {
+        if (active) {
+          setAgentsLoading(false);
+        }
+      }
+    };
+
+    void fetchAgents();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
+
   const handleChange = (
     event: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
@@ -319,20 +360,19 @@ export default function EditPropertyPage() {
     setSuccess("");
   };
 
-  const handleCheckboxChange = (
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) => {
+  const handleCheckboxChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = event.target;
 
     setForm((current) => ({
       ...current,
       [name]: checked,
     }));
+
+    setError("");
+    setSuccess("");
   };
 
-  const handleSubmit = async (
-    event: FormEvent<HTMLFormElement>,
-  ) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     setError("");
@@ -356,6 +396,14 @@ export default function EditPropertyPage() {
       return;
     }
 
+    if (
+      (latitude !== undefined && (latitude < -90 || latitude > 90)) ||
+      (longitude !== undefined && (longitude < -180 || longitude > 180))
+    ) {
+      setError("Please enter valid latitude and longitude values.");
+      return;
+    }
+
     const amenities = form.amenities
       .split("\n")
       .map((item) => item.trim())
@@ -366,7 +414,9 @@ export default function EditPropertyPage() {
       return;
     }
 
-    const payload: UpdateAdminPropertyInput = {
+    const payload: UpdateAdminPropertyInput & {
+      assignedAgent: string | null;
+    } = {
       title: form.title.trim(),
       description: form.description.trim(),
 
@@ -444,9 +494,9 @@ export default function EditPropertyPage() {
 
       amenities,
 
-      ...(canManageFeatured
-        ? { isFeatured: form.isFeatured }
-        : {}),
+      assignedAgent: selectedAgentId || null,
+
+      ...(canManageFeatured ? { isFeatured: form.isFeatured } : {}),
     };
 
     try {
@@ -468,7 +518,10 @@ export default function EditPropertyPage() {
   if (authLoading || loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
-        <LoaderCircle className="h-8 w-8 animate-spin text-[#123C32]" />
+        <LoaderCircle
+          className="h-8 w-8 animate-spin text-[#123C32]"
+          aria-label="Loading property"
+        />
       </div>
     );
   }
@@ -484,7 +537,7 @@ export default function EditPropertyPage() {
 
           <Link
             href={`/admin/properties/${propertyId}`}
-            className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#123C32]"
+            className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#123C32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to Property
@@ -494,12 +547,16 @@ export default function EditPropertyPage() {
     );
   }
 
+  const currentAgentMissing =
+    selectedAgentId !== "" &&
+    !agents.some((agent) => agent._id === selectedAgentId);
+
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 md:px-8">
       <div className="mb-8">
         <Link
           href={`/admin/properties/${propertyId}`}
-          className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32]"
+          className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Property
@@ -509,12 +566,10 @@ export default function EditPropertyPage() {
           Property Management
         </p>
 
-        <h1 className="font-serif text-3xl text-[#123C32]">
-          Edit Property
-        </h1>
+        <h1 className="font-serif text-3xl text-[#123C32]">Edit Property</h1>
 
         <p className="mt-2 text-sm text-gray-500">
-          Update property information and listing details.
+          Update property information, listing details, and Agent assignment.
         </p>
       </div>
 
@@ -954,9 +1009,9 @@ export default function EditPropertyPage() {
                 <option value="">Not specified</option>
                 {facingOptions.map((direction) => (
                   <option key={direction} value={direction}>
-                    {direction.replace("_", " ").replace(/\b\w/g, (char) =>
-                      char.toUpperCase(),
-                    )}
+                    {direction
+                      .replace("_", " ")
+                      .replace(/\b\w/g, (char) => char.toUpperCase())}
                   </option>
                 ))}
               </select>
@@ -985,6 +1040,100 @@ export default function EditPropertyPage() {
           />
         </section>
 
+        {user?.role === "admin" && (
+          <section className={sectionClass}>
+            <div className="mb-5 flex items-center gap-3">
+              <div className="rounded-lg bg-[#E7EEE8] p-2">
+                <UserRound
+                  className="h-5 w-5 text-[#123C32]"
+                  aria-hidden="true"
+                />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-[#123C32]">
+                  Agent Assignment
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  Assign this property to an active Agent.
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="assignedAgent" className={labelClass}>
+                Assigned Agent
+              </label>
+
+              <select
+                id="assignedAgent"
+                value={selectedAgentId}
+                onChange={(event) => {
+                  setSelectedAgentId(event.target.value);
+                  setError("");
+                  setSuccess("");
+                }}
+                disabled={agentsLoading || saving}
+                className={inputClass}
+              >
+                <option value="">Unassigned</option>
+
+                {currentAgentMissing && (
+                  <option value={selectedAgentId}>
+                    {currentAgentName || "Current Agent"} — current assignment
+                    unavailable
+                  </option>
+                )}
+
+                {agents.map((agent) => (
+                  <option key={agent._id} value={agent._id}>
+                    {agent.name} — {agent.email}
+                  </option>
+                ))}
+              </select>
+
+              {agentsLoading && (
+                <p className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  Loading active Agents...
+                </p>
+              )}
+
+              {!agentsLoading && !agentsError && agents.length === 0 && (
+                <p className="mt-2 text-xs text-gray-500">
+                  No active Agents are currently available.
+                </p>
+              )}
+
+              {agentsError && (
+                <p role="alert" className="mt-2 text-xs text-red-600">
+                  {agentsError}
+                </p>
+              )}
+
+              {currentAgentName && (
+                <div className="mt-4 rounded-lg border border-gray-100 bg-[#F7F5EF] p-4">
+                  <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                    Current assignment
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[#123C32]">
+                    {currentAgentName}
+                  </p>
+                  {currentAgentEmail && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {currentAgentEmail}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <p className="mt-3 text-xs text-gray-500">
+                Select Unassigned to remove the current Agent assignment. The
+                assignment is saved together with the property changes.
+              </p>
+            </div>
+          </section>
+        )}
+
         {canManageFeatured && (
           <section className={sectionClass}>
             <h2 className="mb-5 text-lg font-semibold text-[#123C32]">
@@ -1007,15 +1156,15 @@ export default function EditPropertyPage() {
         <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
           <Link
             href={`/admin/properties/${propertyId}`}
-            className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+            className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32]"
           >
             Cancel
           </Link>
 
           <button
             type="submit"
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5143] disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={saving || agentsLoading}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5143] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {saving ? (
               <LoaderCircle className="h-5 w-5 animate-spin" />

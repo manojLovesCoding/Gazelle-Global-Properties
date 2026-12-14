@@ -1,18 +1,28 @@
+
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, LoaderCircle, Save, AlertCircle } from "lucide-react";
+import {
+  ArrowLeft,
+  LoaderCircle,
+  Save,
+  AlertCircle,
+  UserRound,
+} from "lucide-react";
 import { isAxiosError } from "axios";
 
 import api from "@/lib/axios";
 import useAdminAuth from "@/hooks/useAdminAuth";
+import { getTeamMembers } from "@/services/user-management.service";
 
 import type {
   PropertyPurpose,
   PropertyCategory,
   PropertyType,
 } from "@/types/property";
+
+import type { TeamMemberListItem } from "@/types/user-management";
 
 interface PropertyForm {
   title: string;
@@ -121,7 +131,7 @@ const facingOptions = [
 ];
 
 const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10";
+  "w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2";
 
 const labelClass = "mb-2 block text-sm font-medium text-[#252B27]";
 
@@ -158,6 +168,11 @@ export default function NewPropertyPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  const [agents, setAgents] = useState<TeamMemberListItem[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(true);
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [agentsError, setAgentsError] = useState("");
+
   const submissionInProgress = useRef(false);
 
   const canCreate = user?.role === "admin";
@@ -167,6 +182,43 @@ export default function NewPropertyPage() {
       router.replace("/admin/properties");
     }
   }, [authLoading, user, canCreate, router]);
+
+  useEffect(() => {
+    if (authLoading || !canCreate) return;
+
+    let active = true;
+
+    const loadAgents = async () => {
+      try {
+        const response = await getTeamMembers({
+          role: "agent",
+          status: "active",
+          page: 1,
+          limit: 100,
+        });
+
+        if (active) {
+          setAgents(
+            response.data.users.filter((agent) => agent.isActive),
+          );
+        }
+      } catch {
+        if (active) {
+          setAgentsError("Unable to load active Agents.");
+        }
+      } finally {
+        if (active) {
+          setAgentsLoading(false);
+        }
+      }
+    };
+
+    void loadAgents();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, canCreate]);
 
   const handleChange = (
     event: React.ChangeEvent<
@@ -183,7 +235,9 @@ export default function NewPropertyPage() {
     setError("");
   };
 
-  const handleCheckboxChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCheckboxChange = (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
     const { name, checked } = event.target;
 
     setForm((current) => ({
@@ -251,7 +305,9 @@ export default function NewPropertyPage() {
 
     for (const field of locationFields) {
       if (field.value.length < 2 || field.value.length > 100) {
-        setError(`${field.label} must contain between 2 and 100 characters.`);
+        setError(
+          `${field.label} must contain between 2 and 100 characters.`,
+        );
         return;
       }
     }
@@ -344,6 +400,15 @@ export default function NewPropertyPage() {
       }
     }
 
+    if (
+      numericValues["Floor number"] !== undefined &&
+      numericValues["Total floors"] !== undefined &&
+      numericValues["Floor number"] > numericValues["Total floors"]
+    ) {
+      setError("Floor number cannot exceed total floors.");
+      return;
+    }
+
     // Amenities validation
     const amenities = form.amenities
       .split("\n")
@@ -361,6 +426,8 @@ export default function NewPropertyPage() {
     }
 
     const payload = {
+      ...(selectedAgentId ? { assignedAgent: selectedAgentId } : {}),
+
       title,
       description,
       purpose: form.purpose,
@@ -423,7 +490,7 @@ export default function NewPropertyPage() {
         : {}),
 
       amenities,
-      ...(canCreate ? { isFeatured: form.isFeatured } : {}),
+      isFeatured: form.isFeatured,
     };
 
     try {
@@ -471,7 +538,9 @@ export default function NewPropertyPage() {
           Property Management
         </p>
 
-        <h1 className="font-serif text-3xl text-[#123C32]">Add New Property</h1>
+        <h1 className="font-serif text-3xl text-[#123C32]">
+          Add New Property
+        </h1>
 
         <p className="mt-2 text-sm text-gray-500">
           Enter the property details to create a new draft listing.
@@ -892,6 +961,75 @@ export default function NewPropertyPage() {
             placeholder={"Swimming Pool\nGym\n24/7 Security\nClubhouse"}
             className={inputClass}
           />
+        </section>
+
+        <section className={sectionClass}>
+          <div className="mb-5 flex items-center gap-2">
+            <UserRound
+              aria-hidden="true"
+              className="h-5 w-5 text-[#C6A15B]"
+            />
+            <h2 className="text-lg font-semibold text-[#123C32]">
+              Agent Assignment
+            </h2>
+          </div>
+
+          <p className="mb-5 text-sm text-gray-500">
+            Optionally assign this property to an active Agent. The assigned
+            Agent will see it in their My Properties workspace.
+          </p>
+
+          <div>
+            <label htmlFor="assignedAgent" className={labelClass}>
+              Assigned Agent
+            </label>
+
+            <select
+              id="assignedAgent"
+              value={selectedAgentId}
+              onChange={(event) => setSelectedAgentId(event.target.value)}
+              disabled={agentsLoading || agentsError !== ""}
+              className={inputClass}
+            >
+              <option value="">Unassigned</option>
+
+              {agents.map((agent) => (
+                <option key={agent._id} value={agent._id}>
+                  {agent.name} ({agent.email})
+                </option>
+              ))}
+            </select>
+
+            {agentsLoading && (
+              <p className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 animate-spin"
+                />
+                Loading active Agents...
+              </p>
+            )}
+
+            {agentsError && (
+              <p role="alert" className="mt-2 text-xs text-red-600">
+                {agentsError} You can create this property without an
+                assignment and assign an Agent later.
+              </p>
+            )}
+
+            {!agentsLoading && !agentsError && agents.length === 0 && (
+              <p className="mt-2 text-xs text-gray-500">
+                No active Agents available. You can assign one later.
+              </p>
+            )}
+
+            {!agentsLoading && !agentsError && agents.length > 0 && (
+              <p className="mt-2 text-xs text-gray-500">
+                {agents.length} active{" "}
+                {agents.length === 1 ? "Agent" : "Agents"} available.
+              </p>
+            )}
+          </div>
         </section>
 
         <section className={sectionClass}>

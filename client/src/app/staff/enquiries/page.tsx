@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -76,6 +76,8 @@ const formatDate = (date: string): string => {
 };
 
 export default function StaffEnquiriesPage() {
+  const requestIdRef = useRef(0);
+
   const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
 
   const [pagination, setPagination] = useState({
@@ -101,51 +103,66 @@ export default function StaffEnquiriesPage() {
     sortOrder: "desc",
   });
 
-  const loadEnquiries = useCallback(async () => {
-    try {
+  const loadEnquiries = useCallback(
+    async (isRefresh = false) => {
+      const requestId = ++requestIdRef.current;
+
       setLoading(true);
       setError("");
 
-      const response = await getEnquiries(appliedFilters);
-
-      setEnquiries(response.data.enquiries);
-      setPagination(response.data.pagination);
-    } catch {
-      setError("Unable to load enquiries. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters]);
-
-  useEffect(() => {
-    let active = true;
-
-    const fetchEnquiries = async () => {
       try {
         const response = await getEnquiries(appliedFilters);
 
-        if (!active) return;
+        if (requestId !== requestIdRef.current) return;
 
-        setError("");
         setEnquiries(response.data.enquiries);
         setPagination(response.data.pagination);
       } catch {
-        if (active) {
-          setError("Unable to load enquiries. Please try again.");
+        if (requestId !== requestIdRef.current) return;
+
+        setError(
+          isRefresh
+            ? "Unable to refresh enquiries. Please try again."
+            : "Unable to load enquiries. Please try again.",
+        );
+
+        // Keep existing results on a failed manual refresh.
+        // Clear stale results when a new filter or page request fails.
+        if (!isRefresh) {
+          setEnquiries([]);
+
+          setPagination({
+            total: 0,
+            page: appliedFilters.page || 1,
+            limit: ITEMS_PER_PAGE,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+          });
         }
       } finally {
-        if (active) {
+        if (requestId === requestIdRef.current) {
           setLoading(false);
         }
       }
-    };
+    },
+    [appliedFilters],
+  );
 
-    void fetchEnquiries();
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadEnquiries();
+    }, 0);
 
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      requestIdRef.current += 1;
     };
-  }, [appliedFilters]);
+  }, [loadEnquiries]);
+
+  const handleRefresh = () => {
+    void loadEnquiries(true);
+  };
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -181,7 +198,7 @@ export default function StaffEnquiriesPage() {
   };
 
   const handlePageChange = (page: number) => {
-    if (page < 1 || page > pagination.totalPages) return;
+    if (page < 1 || page > pagination.totalPages || loading) return;
 
     setLoading(true);
     setError("");
@@ -217,7 +234,7 @@ export default function StaffEnquiriesPage() {
 
         <button
           type="button"
-          onClick={() => void loadEnquiries()}
+          onClick={handleRefresh}
           disabled={loading}
           className="inline-flex items-center justify-center gap-2 self-start rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -391,7 +408,10 @@ export default function StaffEnquiriesPage() {
         </div>
 
         {error && (
-          <div className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4">
+          <div
+            role="alert"
+            className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4"
+          >
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
 
             <div className="flex-1">
@@ -399,8 +419,9 @@ export default function StaffEnquiriesPage() {
 
               <button
                 type="button"
-                onClick={() => void loadEnquiries()}
-                className="mt-2 text-xs font-semibold text-red-700 underline"
+                onClick={handleRefresh}
+                disabled={loading}
+                className="mt-2 text-xs font-semibold text-red-700 underline disabled:opacity-50"
               >
                 Try again
               </button>
@@ -535,7 +556,7 @@ export default function StaffEnquiriesPage() {
                       <td className="px-5 py-4 text-right">
                         <Link
                           href={`/staff/enquiries/${enquiry._id}`}
-                          className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8]"
+                          className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
                         >
                           <Eye className="h-4 w-4" />
                           Manage

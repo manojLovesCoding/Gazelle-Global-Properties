@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -9,15 +15,20 @@ import {
   Save,
   AlertCircle,
   CheckCircle2,
+  UserRound,
 } from "lucide-react";
 import { isAxiosError } from "axios";
 
 import {
   getStaffPropertyById,
   updateStaffProperty,
+  type UpdateStaffPropertyInput,
 } from "@/services/staff-property.service";
 
-import type { UpdateStaffPropertyInput } from "@/services/staff-property.service";
+import {
+  getActiveAgents,
+  type ActiveAgent,
+} from "@/services/user-management.service";
 
 import type {
   PropertyPurpose,
@@ -65,6 +76,12 @@ interface EditPropertyForm {
 
   amenities: string;
   isFeatured: boolean;
+}
+
+interface AssignedAgentInfo {
+  _id: string;
+  name: string;
+  email?: string;
 }
 
 const initialForm: EditPropertyForm = {
@@ -147,12 +164,15 @@ const facingOptions = [
 ];
 
 const inputClass =
-  "w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10";
+  "w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2";
 
 const labelClass = "mb-2 block text-sm font-medium text-[#252B27]";
 
 const sectionClass =
   "rounded-xl border border-[#123C32]/10 bg-white p-6 shadow-sm";
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2";
 
 const parseOptionalNumber = (value: string): number | undefined => {
   if (value.trim() === "") return undefined;
@@ -188,10 +208,21 @@ export default function EditStaffPropertyPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
+  const [activeAgents, setActiveAgents] = useState<ActiveAgent[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(true);
+  const [agentsError, setAgentsError] = useState("");
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [currentAssignedAgent, setCurrentAssignedAgent] =
+    useState<AssignedAgentInfo | null>(null);
+
+  const submitActionRef = useRef(false);
+
   const canManageFeatured = user?.role === "staff";
 
   useEffect(() => {
-    if (authLoading || !user || !propertyId) return;
+    if (authLoading || !user || user.role !== "staff" || !propertyId) {
+      return;
+    }
 
     let active = true;
 
@@ -201,6 +232,17 @@ export default function EditStaffPropertyPage() {
         const property = response.data.property;
 
         if (!active) return;
+
+        const assignedAgent = property.assignedAgent
+          ? {
+              _id: property.assignedAgent._id,
+              name: property.assignedAgent.name,
+              email: property.assignedAgent.email,
+            }
+          : null;
+
+        setCurrentAssignedAgent(assignedAgent);
+        setSelectedAgentId(assignedAgent?._id ?? "");
 
         setForm({
           title: property.title ?? "",
@@ -289,6 +331,41 @@ export default function EditStaffPropertyPage() {
     };
   }, [authLoading, user, propertyId]);
 
+  useEffect(() => {
+    if (authLoading || !user || user.role !== "staff") {
+      return;
+    }
+
+    let active = true;
+
+    const fetchAgents = async () => {
+      try {
+        setAgentsLoading(true);
+        setAgentsError("");
+
+        const agents = await getActiveAgents();
+
+        if (!active) return;
+
+        setActiveAgents(agents);
+      } catch (err) {
+        if (active) {
+          setAgentsError(getErrorMessage(err));
+        }
+      } finally {
+        if (active) {
+          setAgentsLoading(false);
+        }
+      }
+    };
+
+    void fetchAgents();
+
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user]);
+
   const handleChange = (
     event: ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
@@ -320,13 +397,33 @@ export default function EditStaffPropertyPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (submitActionRef.current) return;
+
     setError("");
     setSuccess("");
+
+    const trimmedTitle = form.title.trim();
+    const trimmedDescription = form.description.trim();
+
+    if (trimmedTitle.length < 5 || trimmedTitle.length > 150) {
+      setError("Property title must contain between 5 and 150 characters.");
+      return;
+    }
+
+    if (trimmedDescription.length < 20 || trimmedDescription.length > 10000) {
+      setError("Description must contain between 20 and 10,000 characters.");
+      return;
+    }
 
     const amount = Number(form.priceAmount);
 
     if (!Number.isFinite(amount) || amount <= 0) {
       setError("Please enter a valid property price.");
+      return;
+    }
+
+    if (!/^[A-Za-z]{3}$/.test(form.currency.trim())) {
+      setError("Please enter a valid three-letter currency code.");
       return;
     }
 
@@ -349,6 +446,58 @@ export default function EditStaffPropertyPage() {
       return;
     }
 
+    const optionalPositiveNumbers = [
+      ["Carpet area", form.carpetArea],
+      ["Built-up area", form.builtUpArea],
+      ["Super built-up area", form.superBuiltUpArea],
+      ["Plot area", form.plotArea],
+    ] as const;
+
+    for (const [label, value] of optionalPositiveNumbers) {
+      if (value.trim() !== "") {
+        const parsed = Number(value);
+
+        if (!Number.isFinite(parsed) || parsed <= 0) {
+          setError(`${label} must be a valid positive number.`);
+          return;
+        }
+      }
+    }
+
+    const optionalIntegerNumbers = [
+      ["Bedrooms", form.bedrooms],
+      ["Bathrooms", form.bathrooms],
+      ["Balconies", form.balconies],
+      ["Floor number", form.floorNumber],
+      ["Total floors", form.totalFloors],
+      ["Parking spaces", form.parkingSpaces],
+    ] as const;
+
+    for (const [label, value] of optionalIntegerNumbers) {
+      if (value.trim() !== "") {
+        const parsed = Number(value);
+
+        if (!Number.isInteger(parsed) || parsed < 0) {
+          setError(`${label} must be a non-negative whole number.`);
+          return;
+        }
+      }
+    }
+
+    if (
+      form.floorNumber.trim() !== "" &&
+      form.totalFloors.trim() !== "" &&
+      Number(form.floorNumber) > Number(form.totalFloors)
+    ) {
+      setError("Floor number cannot exceed total floors.");
+      return;
+    }
+
+    if (form.amenities.length > 5000) {
+      setError("Amenities cannot exceed 5,000 characters.");
+      return;
+    }
+
     const amenities = form.amenities
       .split("\n")
       .map((item) => item.trim())
@@ -359,9 +508,14 @@ export default function EditStaffPropertyPage() {
       return;
     }
 
+    if (amenities.some((item) => item.length > 100)) {
+      setError("Each amenity must be 100 characters or fewer.");
+      return;
+    }
+
     const payload: UpdateStaffPropertyInput = {
-      title: form.title.trim(),
-      description: form.description.trim(),
+      title: trimmedTitle,
+      description: trimmedDescription,
 
       purpose: form.purpose,
       category: form.category,
@@ -437,8 +591,12 @@ export default function EditStaffPropertyPage() {
 
       amenities,
 
+      assignedAgent: selectedAgentId || null,
+
       ...(canManageFeatured ? { isFeatured: form.isFeatured } : {}),
     };
+
+    submitActionRef.current = true;
 
     try {
       setSaving(true);
@@ -452,20 +610,28 @@ export default function EditStaffPropertyPage() {
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
+      submitActionRef.current = false;
       setSaving(false);
     }
   };
 
-  if (authLoading || loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <LoaderCircle className="h-8 w-8 animate-spin text-[#123C32]" />
-      </div>
-    );
+  if (!authLoading && (!user || user.role !== "staff")) {
+    return null;
   }
 
-  if (!user || user.role !== "staff") {
-    return null;
+  if (authLoading || loading) {
+    return (
+      <div
+        className="flex min-h-[60vh] items-center justify-center"
+        role="status"
+        aria-live="polite"
+      >
+        <div className="flex items-center gap-3 text-[#123C32]">
+          <LoaderCircle aria-hidden="true" className="h-8 w-8 animate-spin" />
+          <span className="text-sm">Loading property information...</span>
+        </div>
+      </div>
+    );
   }
 
   if (error && !form.title) {
@@ -473,15 +639,17 @@ export default function EditStaffPropertyPage() {
       <div className="mx-auto max-w-3xl px-5 py-12">
         <div className="rounded-xl border border-red-200 bg-red-50 p-6">
           <div className="flex items-center gap-3 text-red-700">
-            <AlertCircle className="h-6 w-6" />
-            <p className="text-sm">{error}</p>
+            <AlertCircle aria-hidden="true" className="h-6 w-6" />
+            <p className="text-sm" role="alert">
+              {error}
+            </p>
           </div>
 
           <Link
             href={`/staff/properties/${propertyId}`}
-            className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#123C32]"
+            className={`mt-5 inline-flex items-center gap-2 text-sm font-medium text-[#123C32] ${focusRing}`}
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Back to Property
           </Link>
         </div>
@@ -489,14 +657,18 @@ export default function EditStaffPropertyPage() {
     );
   }
 
+  const currentAgentIsInActiveList = currentAssignedAgent
+    ? activeAgents.some((agent) => agent._id === currentAssignedAgent._id)
+    : true;
+
   return (
     <div className="mx-auto max-w-5xl px-5 py-8 md:px-8">
       <div className="mb-8">
         <Link
           href={`/staff/properties/${propertyId}`}
-          className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32]"
+          className={`mb-5 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32] ${focusRing}`}
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
           Back to Property
         </Link>
 
@@ -516,7 +688,7 @@ export default function EditStaffPropertyPage() {
           role="alert"
           className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
-          <AlertCircle className="h-5 w-5 shrink-0" />
+          <AlertCircle aria-hidden="true" className="h-5 w-5 shrink-0" />
           {error}
         </div>
       )}
@@ -524,9 +696,10 @@ export default function EditStaffPropertyPage() {
       {success && (
         <div
           role="status"
+          aria-live="polite"
           className="mb-6 flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-700"
         >
-          <CheckCircle2 className="h-5 w-5" />
+          <CheckCircle2 aria-hidden="true" className="h-5 w-5" />
           {success}
         </div>
       )}
@@ -691,7 +864,7 @@ export default function EditStaffPropertyPage() {
                   name="negotiable"
                   checked={form.negotiable}
                   onChange={handleCheckboxChange}
-                  className="h-4 w-4 accent-[#123C32]"
+                  className={`h-4 w-4 accent-[#123C32] ${focusRing}`}
                 />
                 Price is negotiable
               </label>
@@ -958,6 +1131,105 @@ export default function EditStaffPropertyPage() {
         </section>
 
         <section className={sectionClass}>
+          <div className="mb-5 flex items-center gap-3">
+            <div className="rounded-lg bg-[#E7EEE8] p-2">
+              <UserRound
+                aria-hidden="true"
+                className="h-5 w-5 text-[#123C32]"
+              />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-[#123C32]">
+                Agent Assignment
+              </h2>
+              <p className="mt-1 text-sm text-gray-500">
+                Assign this property to an active Agent.
+              </p>
+            </div>
+          </div>
+
+          {currentAssignedAgent && (
+            <div className="mb-5 rounded-lg border border-[#123C32]/10 bg-[#F7F5EF] p-4">
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                Currently Assigned
+              </p>
+              <p className="mt-1 text-sm font-semibold text-[#123C32]">
+                {currentAssignedAgent.name}
+              </p>
+              {currentAssignedAgent.email && (
+                <p className="mt-1 text-sm text-gray-600">
+                  {currentAssignedAgent.email}
+                </p>
+              )}
+              {!currentAgentIsInActiveList && (
+                <p className="mt-2 text-xs text-amber-700">
+                  This Agent is not currently active. Choose another Agent or
+                  select Unassigned to change the assignment.
+                </p>
+              )}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="assignedAgent" className={labelClass}>
+              Assign Agent
+            </label>
+            <select
+              id="assignedAgent"
+              value={selectedAgentId}
+              onChange={(event) => {
+                setSelectedAgentId(event.target.value);
+                setError("");
+                setSuccess("");
+              }}
+              disabled={agentsLoading || saving}
+              className={inputClass}
+            >
+              <option value="">Unassigned</option>
+
+              {currentAssignedAgent && !currentAgentIsInActiveList && (
+                <option value={currentAssignedAgent._id}>
+                  {currentAssignedAgent.name} (Currently assigned – inactive)
+                </option>
+              )}
+
+              {activeAgents.map((agent) => (
+                <option key={agent._id} value={agent._id}>
+                  {agent.name} ({agent.email})
+                </option>
+              ))}
+            </select>
+
+            {agentsLoading && (
+              <p className="mt-2 flex items-center gap-2 text-xs text-gray-500">
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 animate-spin"
+                />
+                Loading active Agents...
+              </p>
+            )}
+
+            {!agentsLoading && agentsError && (
+              <p role="alert" className="mt-2 text-xs text-red-600">
+                Unable to load active Agents. You can retry by refreshing this
+                page.
+              </p>
+            )}
+
+            {!agentsLoading && !agentsError && activeAgents.length === 0 && (
+              <p className="mt-2 text-xs text-gray-500">
+                No active Agents are currently available.
+              </p>
+            )}
+
+            <p className="mt-2 text-xs text-gray-500">
+              Select Unassigned to remove the current Agent assignment.
+            </p>
+          </div>
+        </section>
+
+        <section className={sectionClass}>
           <h2 className="mb-2 text-lg font-semibold text-[#123C32]">
             Amenities
           </h2>
@@ -990,7 +1262,7 @@ export default function EditStaffPropertyPage() {
                 name="isFeatured"
                 checked={form.isFeatured}
                 onChange={handleCheckboxChange}
-                className="h-4 w-4 accent-[#123C32]"
+                className={`h-4 w-4 accent-[#123C32] ${focusRing}`}
               />
               Feature this property on the public website
             </label>
@@ -1000,20 +1272,23 @@ export default function EditStaffPropertyPage() {
         <div className="flex flex-col-reverse justify-end gap-3 sm:flex-row">
           <Link
             href={`/staff/properties/${propertyId}`}
-            className="inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+            className={`inline-flex items-center justify-center rounded-lg border border-gray-200 px-6 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 ${focusRing}`}
           >
             Cancel
           </Link>
 
           <button
             type="submit"
-            disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5143] disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={saving || agentsLoading || Boolean(agentsError)}
+            className={`inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5143] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
           >
             {saving ? (
-              <LoaderCircle className="h-5 w-5 animate-spin" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="h-5 w-5 animate-spin"
+              />
             ) : (
-              <Save className="h-5 w-5" />
+              <Save aria-hidden="true" className="h-5 w-5" />
             )}
             {saving ? "Saving Changes..." : "Save Changes"}
           </button>

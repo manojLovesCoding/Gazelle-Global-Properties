@@ -1,7 +1,12 @@
-
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -86,15 +91,29 @@ const PROPERTY_STATUSES: {
 
 const ITEMS_PER_PAGE = 10;
 
+const inputClass =
+  "w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2";
+
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2";
+
 const formatPrice = (property: AgentProperty): string => {
   const amount = property.price.amount;
   const currency = property.price.currency || "INR";
 
-  const formattedAmount = new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amount);
+  let formattedAmount: string;
+
+  try {
+    formattedAmount = new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency,
+      maximumFractionDigits: 0,
+    }).format(amount);
+  } catch {
+    formattedAmount = `${currency} ${new Intl.NumberFormat("en-IN", {
+      maximumFractionDigits: 0,
+    }).format(amount)}`;
+  }
 
   if (property.price.frequency === "monthly") {
     return `${formattedAmount} / month`;
@@ -112,6 +131,20 @@ const formatPropertyType = (value: string): string =>
     .split("_")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+
+const getPrimaryImage = (property: AgentProperty) => {
+  return (
+    property.images?.find((image) => image.isPrimary) ||
+    [...(property.images || [])].sort((a, b) => a.order - b.order)[0]
+  );
+};
+
+const initialFilters: AgentPropertyFilters = {
+  page: 1,
+  limit: ITEMS_PER_PAGE,
+  sortBy: "createdAt",
+  sortOrder: "desc",
+};
 
 export default function AgentPropertiesPage() {
   const [properties, setProperties] = useState<AgentProperty[]>([]);
@@ -135,31 +168,13 @@ export default function AgentPropertiesPage() {
   const [status, setStatus] = useState<AgentPropertyStatus | "">("");
 
   const [appliedFilters, setAppliedFilters] =
-    useState<AgentPropertyFilters>({
-      page: 1,
-      limit: ITEMS_PER_PAGE,
-      sortBy: "createdAt",
-      sortOrder: "desc",
-    });
+    useState<AgentPropertyFilters>(initialFilters);
 
-  const loadProperties = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await getAgentProperties(appliedFilters);
-
-      setProperties(response.data.properties);
-      setPagination(response.data.pagination);
-    } catch {
-      setError("Unable to load your properties. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [appliedFilters]);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     let active = true;
+    const requestId = ++requestIdRef.current;
 
     const fetchProperties = async () => {
       try {
@@ -167,16 +182,16 @@ export default function AgentPropertiesPage() {
 
         const response = await getAgentProperties(appliedFilters);
 
-        if (!active) return;
+        if (!active || requestId !== requestIdRef.current) return;
 
         setProperties(response.data.properties);
         setPagination(response.data.pagination);
       } catch {
-        if (active) {
+        if (active && requestId === requestIdRef.current) {
           setError("Unable to load your properties. Please try again.");
         }
       } finally {
-        if (active) {
+        if (active && requestId === requestIdRef.current) {
           setLoading(false);
         }
       }
@@ -189,11 +204,35 @@ export default function AgentPropertiesPage() {
     };
   }, [appliedFilters]);
 
-  const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
+  const loadProperties = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await getAgentProperties(appliedFilters);
+
+      if (requestId !== requestIdRef.current) return;
+
+      setProperties(response.data.properties);
+      setPagination(response.data.pagination);
+    } catch {
+      if (requestId === requestIdRef.current) {
+        setError("Unable to load your properties. Please try again.");
+      }
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [appliedFilters]);
+
+  const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    setLoading(true);
     setError("");
+    setLoading(true);
 
     setAppliedFilters({
       search: search.trim() || undefined,
@@ -215,19 +254,21 @@ export default function AgentPropertiesPage() {
     setPropertyType("");
     setStatus("");
 
-    setLoading(true);
     setError("");
+    setLoading(true);
 
-    setAppliedFilters({
-      page: 1,
-      limit: ITEMS_PER_PAGE,
-      sortBy: "createdAt",
-      sortOrder: "desc",
-    });
+    setAppliedFilters({ ...initialFilters });
   };
 
   const handlePageChange = (page: number) => {
-    if (page < 1 || page > pagination.totalPages) return;
+    if (
+      loading ||
+      page < 1 ||
+      page > pagination.totalPages ||
+      page === pagination.currentPage
+    ) {
+      return;
+    }
 
     setLoading(true);
     setError("");
@@ -240,10 +281,10 @@ export default function AgentPropertiesPage() {
 
   const hasActiveFilters = Boolean(
     appliedFilters.search ||
-      appliedFilters.purpose ||
-      appliedFilters.category ||
-      appliedFilters.propertyType ||
-      appliedFilters.status,
+    appliedFilters.purpose ||
+    appliedFilters.category ||
+    appliedFilters.propertyType ||
+    appliedFilters.status,
   );
 
   return (
@@ -267,9 +308,12 @@ export default function AgentPropertiesPage() {
           type="button"
           onClick={() => void loadProperties()}
           disabled={loading}
-          className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60"
+          className={`inline-flex items-center justify-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
         >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          <RefreshCw
+            aria-hidden="true"
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+          />
           Refresh
         </button>
       </div>
@@ -285,7 +329,10 @@ export default function AgentPropertiesPage() {
             </div>
 
             <div className="rounded-xl bg-[#E7EEE8] p-3">
-              <Building2 className="h-6 w-6 text-[#123C32]" />
+              <Building2
+                aria-hidden="true"
+                className="h-6 w-6 text-[#123C32]"
+              />
             </div>
           </div>
         </div>
@@ -302,7 +349,7 @@ export default function AgentPropertiesPage() {
             </div>
 
             <div className="rounded-xl bg-[#F7F5EF] p-3">
-              <Filter className="h-6 w-6 text-[#C6A15B]" />
+              <Filter aria-hidden="true" className="h-6 w-6 text-[#C6A15B]" />
             </div>
           </div>
         </div>
@@ -310,7 +357,7 @@ export default function AgentPropertiesPage() {
 
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm md:p-6">
         <div className="mb-5 flex items-center gap-2">
-          <Filter className="h-5 w-5 text-[#C6A15B]" />
+          <Filter aria-hidden="true" className="h-5 w-5 text-[#C6A15B]" />
           <h3 className="font-semibold text-[#123C32]">
             Search and Filter My Properties
           </h3>
@@ -327,15 +374,19 @@ export default function AgentPropertiesPage() {
               </label>
 
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <Search
+                  aria-hidden="true"
+                  className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+                />
 
                 <input
                   id="agent-property-search"
                   type="text"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
+                  maxLength={150}
                   placeholder="Search by property title or location..."
-                  className="w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10"
+                  className="w-full rounded-lg border border-gray-200 py-3 pl-10 pr-4 text-sm text-[#252B27] outline-none transition focus:border-[#123C32] focus:ring-2 focus:ring-[#123C32]/10 focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2"
                 />
               </div>
             </div>
@@ -354,7 +405,7 @@ export default function AgentPropertiesPage() {
                 onChange={(event) =>
                   setPurpose(event.target.value as PropertyPurpose | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className={inputClass}
               >
                 <option value="">All Purposes</option>
                 {PROPERTY_PURPOSES.map((item) => (
@@ -379,7 +430,7 @@ export default function AgentPropertiesPage() {
                 onChange={(event) =>
                   setCategory(event.target.value as PropertyCategory | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className={inputClass}
               >
                 <option value="">All Categories</option>
                 {PROPERTY_CATEGORIES.map((item) => (
@@ -404,7 +455,7 @@ export default function AgentPropertiesPage() {
                 onChange={(event) =>
                   setPropertyType(event.target.value as PropertyType | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className={inputClass}
               >
                 <option value="">All Property Types</option>
                 {PROPERTY_TYPES.map((item) => (
@@ -429,7 +480,7 @@ export default function AgentPropertiesPage() {
                 onChange={(event) =>
                   setStatus(event.target.value as AgentPropertyStatus | "")
                 }
-                className="w-full rounded-lg border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123C32]"
+                className={inputClass}
               >
                 <option value="">All Statuses</option>
                 {PROPERTY_STATUSES.map((item) => (
@@ -444,22 +495,24 @@ export default function AgentPropertiesPage() {
           <div className="mt-5 flex flex-wrap items-center gap-3">
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+              disabled={loading}
+              className={`inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
             >
-              <Search className="h-4 w-4" />
+              <Search aria-hidden="true" className="h-4 w-4" />
               Apply Filters
             </button>
 
             <button
               type="button"
               onClick={handleReset}
-              className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+              disabled={loading}
+              className={`rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
             >
               Reset Filters
             </button>
 
             {hasActiveFilters && (
-              <span className="text-xs text-[#C6A15B]">
+              <span className="text-xs text-[#C6A15B]" role="status">
                 Filters applied
               </span>
             )}
@@ -485,8 +538,14 @@ export default function AgentPropertiesPage() {
         </div>
 
         {error && (
-          <div className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div
+            role="alert"
+            className="m-5 flex items-start gap-3 rounded-lg border border-red-100 bg-red-50 p-4"
+          >
+            <AlertCircle
+              aria-hidden="true"
+              className="mt-0.5 h-5 w-5 shrink-0 text-red-600"
+            />
 
             <div className="flex-1">
               <p className="text-sm font-medium text-red-700">{error}</p>
@@ -494,7 +553,8 @@ export default function AgentPropertiesPage() {
               <button
                 type="button"
                 onClick={() => void loadProperties()}
-                className="mt-2 text-xs font-semibold text-red-700 underline"
+                disabled={loading}
+                className={`mt-2 text-xs font-semibold text-red-700 underline disabled:opacity-50 ${focusRing}`}
               >
                 Try again
               </button>
@@ -503,16 +563,26 @@ export default function AgentPropertiesPage() {
         )}
 
         {loading ? (
-          <div className="flex min-h-72 items-center justify-center">
+          <div
+            className="flex min-h-72 items-center justify-center"
+            role="status"
+            aria-live="polite"
+          >
             <div className="flex items-center gap-3 text-[#123C32]">
-              <LoaderCircle className="h-6 w-6 animate-spin" />
+              <LoaderCircle
+                aria-hidden="true"
+                className="h-6 w-6 animate-spin"
+              />
               <span className="text-sm">Loading your properties...</span>
             </div>
           </div>
         ) : !error && properties.length === 0 ? (
           <div className="flex min-h-72 flex-col items-center justify-center px-5 text-center">
             <div className="mb-4 rounded-full bg-[#E7EEE8] p-4">
-              <Building2 className="h-8 w-8 text-[#123C32]" />
+              <Building2
+                aria-hidden="true"
+                className="h-8 w-8 text-[#123C32]"
+              />
             </div>
 
             <h4 className="font-semibold text-[#123C32]">
@@ -520,9 +590,9 @@ export default function AgentPropertiesPage() {
             </h4>
 
             <p className="mt-2 max-w-md text-sm text-gray-500">
-              You currently have no properties matching your search or
-              filters. Please contact your administrator if you expect a
-              property to be assigned to you.
+              You currently have no properties matching your search or filters.
+              Please contact your administrator if you expect a property to be
+              assigned to you.
             </p>
           </div>
         ) : !error ? (
@@ -531,21 +601,27 @@ export default function AgentPropertiesPage() {
               <table className="w-full min-w-[900px] border-collapse text-left">
                 <thead className="bg-[#F7F5EF]">
                   <tr className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                    <th className="px-5 py-4 md:px-6">Property</th>
-                    <th className="px-5 py-4">Purpose / Type</th>
-                    <th className="px-5 py-4">Price</th>
-                    <th className="px-5 py-4">Status</th>
-                    <th className="px-5 py-4 text-right">Action</th>
+                    <th scope="col" className="px-5 py-4 md:px-6">
+                      Property
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Purpose / Type
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Price
+                    </th>
+                    <th scope="col" className="px-5 py-4">
+                      Status
+                    </th>
+                    <th scope="col" className="px-5 py-4 text-right">
+                      Action
+                    </th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-gray-100">
                   {properties.map((property) => {
-                    const primaryImage =
-                      property.images?.find((image) => image.isPrimary) ||
-                      [...(property.images || [])].sort(
-                        (a, b) => a.order - b.order,
-                      )[0];
+                    const primaryImage = getPrimaryImage(property);
 
                     return (
                       <tr
@@ -561,10 +637,14 @@ export default function AgentPropertiesPage() {
                                   src={primaryImage.url}
                                   alt={primaryImage.alt || property.title}
                                   className="h-full w-full object-cover"
+                                  loading="lazy"
                                 />
                               ) : (
                                 <div className="flex h-full w-full items-center justify-center">
-                                  <Building2 className="h-7 w-7 text-[#123C32]/40" />
+                                  <Building2
+                                    aria-hidden="true"
+                                    className="h-7 w-7 text-[#123C32]/40"
+                                  />
                                 </div>
                               )}
                             </div>
@@ -575,7 +655,10 @@ export default function AgentPropertiesPage() {
                               </p>
 
                               <div className="mt-1 flex items-center gap-1 text-xs text-gray-500">
-                                <MapPin className="h-3 w-3 shrink-0" />
+                                <MapPin
+                                  aria-hidden="true"
+                                  className="h-3 w-3 shrink-0"
+                                />
 
                                 <span className="truncate">
                                   {property.location.locality
@@ -621,9 +704,9 @@ export default function AgentPropertiesPage() {
                         <td className="px-5 py-4 text-right">
                           <Link
                             href={`/agent/properties/${property._id}`}
-                            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8]"
+                            className={`inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-3 py-2 text-xs font-medium text-[#123C32] transition hover:bg-[#E7EEE8] ${focusRing}`}
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye aria-hidden="true" className="h-4 w-4" />
                             View / Manage
                           </Link>
                         </td>
@@ -644,26 +727,22 @@ export default function AgentPropertiesPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() =>
-                    handlePageChange(pagination.currentPage - 1)
-                  }
+                  onClick={() => handlePageChange(pagination.currentPage - 1)}
                   disabled={!pagination.hasPreviousPage || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                   Previous
                 </button>
 
                 <button
                   type="button"
-                  onClick={() =>
-                    handlePageChange(pagination.currentPage + 1)
-                  }
+                  onClick={() => handlePageChange(pagination.currentPage + 1)}
                   disabled={!pagination.hasNextPage || loading}
-                  className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
                 >
                   Next
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight aria-hidden="true" className="h-4 w-4" />
                 </button>
               </div>
             </div>

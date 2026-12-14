@@ -99,5 +99,5 @@ export interface UpdateEnquiryInput {
 }
 
 export interface AssignEnquiryInput {
-  assignedAgent: string;
+  assignedAgent: string | null;
 }

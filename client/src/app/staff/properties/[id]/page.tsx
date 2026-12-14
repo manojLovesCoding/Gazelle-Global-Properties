@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -21,6 +21,7 @@ import {
   Trash2,
   Upload,
   UserRound,
+  Save,
 } from "lucide-react";
 import { isAxiosError } from "axios";
 
@@ -29,10 +30,14 @@ import api from "@/lib/axios";
 
 import {
   getStaffPropertyById,
+  updateStaffProperty,
   updateStaffPropertyStatus,
   type StaffProperty,
   type StaffPropertyStatus,
 } from "@/services/staff-property.service";
+
+import { getActiveAgents } from "@/services/user-management.service";
+import type { ActiveAgent } from "@/services/user-management.service";
 
 import useAdminAuth from "@/hooks/useAdminAuth";
 
@@ -49,8 +54,16 @@ const ALLOWED_STATUS_TRANSITIONS: Record<
   archived: ["draft"],
 };
 
+const getSortedImages = (
+  images: StaffProperty["images"],
+): StaffProperty["images"] => {
+  return [...images].sort((a, b) => a.order - b.order);
+};
+
 const getInitialImageIndex = (images: StaffProperty["images"]): number => {
-  const primaryIndex = images.findIndex((image) => image.isPrimary);
+  const sortedImages = getSortedImages(images);
+  const primaryIndex = sortedImages.findIndex((image) => image.isPrimary);
+
   return primaryIndex >= 0 ? primaryIndex : 0;
 };
 
@@ -149,6 +162,9 @@ function DetailSection({ title, description, children }: SectionProps) {
   );
 }
 
+const focusRing =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#123C32] focus-visible:ring-offset-2";
+
 export default function StaffPropertyDetailsPage() {
   const params = useParams<{ id: string }>();
   const propertyId = params.id;
@@ -172,68 +188,209 @@ export default function StaffPropertyDetailsPage() {
   const [imageError, setImageError] = useState("");
   const [imageSuccess, setImageSuccess] = useState("");
 
+  // Agent assignment state.
+  const [agents, setAgents] = useState<ActiveAgent[]>([]);
+  const [agentsLoading, setAgentsLoading] = useState(false);
+  const [agentsError, setAgentsError] = useState("");
+  const [selectedAgentId, setSelectedAgentId] = useState("");
+  const [assignmentUpdating, setAssignmentUpdating] = useState(false);
+  const [assignmentError, setAssignmentError] = useState("");
+  const [assignmentSuccess, setAssignmentSuccess] = useState("");
+
+  // Refs prevent duplicate requests before React updates state.
+  const loadRequestRef = useRef(0);
+  const uploadActionRef = useRef(false);
+  const imageActionRef = useRef(false);
+  const statusActionRef = useRef(false);
+  const assignmentActionRef = useRef(false);
+
   const loadProperty = useCallback(async () => {
+    const requestId = ++loadRequestRef.current;
+
     try {
       setLoading(true);
       setError("");
 
       const response = await getStaffPropertyById(propertyId);
-      const loadedProperty = response.data.property;
 
-      setProperty(loadedProperty);
-      setActiveImage(getInitialImageIndex(loadedProperty.images || []));
-    } catch {
+      if (requestId !== loadRequestRef.current) return;
+
+      const loadedProperty = response.data.property;
+      const sortedImages = getSortedImages(loadedProperty.images || []);
+
+      setProperty({
+        ...loadedProperty,
+        images: sortedImages,
+      });
+
+      setActiveImage(getInitialImageIndex(sortedImages));
+      setSelectedAgentId(loadedProperty.assignedAgent?._id || "");
+    } catch (loadError: unknown) {
+      if (requestId !== loadRequestRef.current) return;
+
       setProperty(null);
-      setError("Unable to load property details. Please try again.");
+      setError(
+        getApiErrorMessage(
+          loadError,
+          "Unable to load property details. Please try again.",
+        ),
+      );
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestRef.current) {
+        setLoading(false);
+      }
     }
   }, [propertyId]);
 
   useEffect(() => {
-    let active = true;
+    let isActive = true;
+    const requestId = ++loadRequestRef.current;
 
-    const fetchProperty = async () => {
+    const fetchInitialProperty = async () => {
       try {
         const response = await getStaffPropertyById(propertyId);
 
-        if (!active) return;
+        if (!isActive || requestId !== loadRequestRef.current) return;
 
-        setProperty(response.data.property);
-        setActiveImage(
-          getInitialImageIndex(response.data.property.images || []),
+        const loadedProperty = response.data.property;
+        const sortedImages = getSortedImages(loadedProperty.images || []);
+
+        setProperty({
+          ...loadedProperty,
+          images: sortedImages,
+        });
+
+        setActiveImage(getInitialImageIndex(sortedImages));
+        setSelectedAgentId(loadedProperty.assignedAgent?._id || "");
+      } catch (loadError: unknown) {
+        if (!isActive || requestId !== loadRequestRef.current) return;
+
+        setProperty(null);
+        setError(
+          getApiErrorMessage(
+            loadError,
+            "Unable to load property details. Please try again.",
+          ),
         );
-        setError("");
-      } catch {
-        if (active) {
-          setProperty(null);
-          setError("Unable to load property details. Please try again.");
-        }
       } finally {
-        if (active) {
+        if (isActive && requestId === loadRequestRef.current) {
           setLoading(false);
         }
       }
     };
 
-    void fetchProperty();
+    void fetchInitialProperty();
 
     return () => {
-      active = false;
+      isActive = false;
+      loadRequestRef.current += 1;
     };
   }, [propertyId]);
 
-  const updateImagesInState = (images: StaffProperty["images"]) => {
-    setProperty((current) => (current ? { ...current, images } : current));
+  // Staff-authorized active-Agent endpoint.
+  useEffect(() => {
+    let isActive = true;
 
-    const sorted = [...images].sort((a, b) => a.order - b.order);
-    const primaryIndex = sorted.findIndex((image) => image.isPrimary);
+    const fetchAgents = async () => {
+      try {
+        setAgentsLoading(true);
+        setAgentsError("");
+
+        const activeAgents = await getActiveAgents();
+
+        if (!isActive) return;
+
+        setAgents(activeAgents);
+      } catch (agentsLoadError: unknown) {
+        if (!isActive) return;
+
+        setAgentsError(
+          getApiErrorMessage(
+            agentsLoadError,
+            "Unable to load active Agents. Please try again.",
+          ),
+        );
+      } finally {
+        if (isActive) {
+          setAgentsLoading(false);
+        }
+      }
+    };
+
+    void fetchAgents();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
+
+  const handleAssignmentChange = async () => {
+    if (!property || !isStaff || assignmentActionRef.current) {
+      return;
+    }
+
+    const currentAgentId = property.assignedAgent?._id || "";
+
+    if (selectedAgentId === currentAgentId) {
+      return;
+    }
+
+    assignmentActionRef.current = true;
+
+    try {
+      setAssignmentUpdating(true);
+      setAssignmentError("");
+      setAssignmentSuccess("");
+
+      const response = await updateStaffProperty(propertyId, {
+        assignedAgent: selectedAgentId || null,
+      });
+
+      const updatedProperty = response.data.property;
+
+      setProperty((current) =>
+        current
+          ? {
+              ...current,
+              ...updatedProperty,
+            }
+          : current,
+      );
+
+      setSelectedAgentId(updatedProperty.assignedAgent?._id || "");
+
+      setAssignmentSuccess(
+        selectedAgentId
+          ? "Property Agent assignment updated successfully."
+          : "Agent successfully unassigned from this property.",
+      );
+    } catch (assignmentUpdateError: unknown) {
+      setAssignmentError(
+        getApiErrorMessage(
+          assignmentUpdateError,
+          "Unable to update Agent assignment. Please try again.",
+        ),
+      );
+    } finally {
+      assignmentActionRef.current = false;
+      setAssignmentUpdating(false);
+    }
+  };
+
+  const updateImagesInState = (images: StaffProperty["images"]) => {
+    const sortedImages = getSortedImages(images);
+
+    setProperty((current) =>
+      current ? { ...current, images: sortedImages } : current,
+    );
+
+    const primaryIndex = sortedImages.findIndex((image) => image.isPrimary);
 
     setActiveImage(primaryIndex >= 0 ? primaryIndex : 0);
   };
 
   const handleUploadImages = async () => {
-    if (!property || selectedFiles.length === 0 || imageUploading) {
+    if (!property || selectedFiles.length === 0 || uploadActionRef.current) {
       return;
     }
 
@@ -260,6 +417,8 @@ export default function StaffPropertyDetailsPage() {
       );
       return;
     }
+
+    uploadActionRef.current = true;
 
     try {
       setImageUploading(true);
@@ -295,12 +454,15 @@ export default function StaffPropertyDetailsPage() {
         ),
       );
     } finally {
+      uploadActionRef.current = false;
       setImageUploading(false);
     }
   };
 
   const handleSetPrimaryImage = async (publicId?: string) => {
-    if (!publicId || imageActionId) return;
+    if (!publicId || imageActionRef.current) return;
+
+    imageActionRef.current = true;
 
     try {
       setImageActionId(publicId);
@@ -326,6 +488,7 @@ export default function StaffPropertyDetailsPage() {
         ),
       );
     } finally {
+      imageActionRef.current = false;
       setImageActionId("");
     }
   };
@@ -334,17 +497,12 @@ export default function StaffPropertyDetailsPage() {
     index: number,
     direction: "up" | "down",
   ) => {
-    const sortedImages = [...(property?.images || [])].sort(
-      (a, b) => a.order - b.order,
-    );
+    if (imageActionRef.current) return;
 
+    const sortedImages = getSortedImages(property?.images || []);
     const targetIndex = direction === "up" ? index - 1 : index + 1;
 
-    if (
-      targetIndex < 0 ||
-      targetIndex >= sortedImages.length ||
-      imageActionId
-    ) {
+    if (targetIndex < 0 || targetIndex >= sortedImages.length) {
       return;
     }
 
@@ -370,6 +528,8 @@ export default function StaffPropertyDetailsPage() {
       order,
     }));
 
+    imageActionRef.current = true;
+
     try {
       setImageActionId(currentImage.publicId);
       setImageError("");
@@ -394,18 +554,21 @@ export default function StaffPropertyDetailsPage() {
         ),
       );
     } finally {
+      imageActionRef.current = false;
       setImageActionId("");
     }
   };
 
   const handleDeleteImage = async (publicId?: string) => {
-    if (!publicId || imageActionId) return;
+    if (!publicId || imageActionRef.current) return;
 
     const confirmed = window.confirm(
       "Are you sure you want to permanently delete this property image?",
     );
 
-    if (!confirmed) return;
+    if (!confirmed || imageActionRef.current) return;
+
+    imageActionRef.current = true;
 
     try {
       setImageActionId(publicId);
@@ -431,12 +594,15 @@ export default function StaffPropertyDetailsPage() {
         ),
       );
     } finally {
+      imageActionRef.current = false;
       setImageActionId("");
     }
   };
 
   const handleStatusChange = async (nextStatus: StaffPropertyStatus) => {
-    if (!property || !isStaff || statusUpdating) return;
+    if (!property || !isStaff || statusActionRef.current) {
+      return;
+    }
 
     const allowedTransitions = ALLOWED_STATUS_TRANSITIONS[property.status];
 
@@ -458,6 +624,8 @@ export default function StaffPropertyDetailsPage() {
       if (!confirmed) return;
     }
 
+    statusActionRef.current = true;
+
     try {
       setStatusUpdating(true);
       setStatusError("");
@@ -478,15 +646,20 @@ export default function StaffPropertyDetailsPage() {
         ),
       );
     } finally {
+      statusActionRef.current = false;
       setStatusUpdating(false);
     }
   };
 
   if (loading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
+      <div
+        className="flex min-h-[70vh] items-center justify-center"
+        role="status"
+        aria-live="polite"
+      >
         <div className="flex items-center gap-3 text-[#123C32]">
-          <LoaderCircle className="h-6 w-6 animate-spin" />
+          <LoaderCircle aria-hidden="true" className="h-6 w-6 animate-spin" />
           <span className="text-sm">Loading property details...</span>
         </div>
       </div>
@@ -497,14 +670,14 @@ export default function StaffPropertyDetailsPage() {
     return (
       <div className="mx-auto max-w-4xl p-5 py-16 text-center md:p-8">
         <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-50">
-          <AlertCircle className="h-8 w-8 text-red-600" />
+          <AlertCircle aria-hidden="true" className="h-8 w-8 text-red-600" />
         </div>
 
         <h2 className="text-xl font-semibold text-[#123C32]">
           Property Not Available
         </h2>
 
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-gray-500" role="alert">
           {error || "The requested property could not be found."}
         </p>
 
@@ -512,14 +685,14 @@ export default function StaffPropertyDetailsPage() {
           <button
             type="button"
             onClick={() => void loadProperty()}
-            className="rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143]"
+            className={`rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143] ${focusRing}`}
           >
             Try Again
           </button>
 
           <Link
             href="/staff/properties"
-            className="rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50"
+            className={`rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 ${focusRing}`}
           >
             Back to Properties
           </Link>
@@ -528,9 +701,13 @@ export default function StaffPropertyDetailsPage() {
     );
   }
 
-  const images = [...(property.images || [])].sort((a, b) => a.order - b.order);
-
+  const images = getSortedImages(property.images || []);
   const selectedImage = images[activeImage];
+
+  const currentAgentId = property.assignedAgent?._id || "";
+  const currentAgentIsActive = agents.some(
+    (agent) => agent._id === currentAgentId,
+  );
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6 p-5 md:p-8">
@@ -539,9 +716,9 @@ export default function StaffPropertyDetailsPage() {
         <div>
           <Link
             href="/staff/properties"
-            className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32]"
+            className={`mb-4 inline-flex items-center gap-2 text-sm font-medium text-gray-500 transition hover:text-[#123C32] ${focusRing}`}
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Back to Properties
           </Link>
 
@@ -564,17 +741,20 @@ export default function StaffPropertyDetailsPage() {
             type="button"
             onClick={() => void loadProperty()}
             disabled={loading}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8] disabled:opacity-50"
+            className={`inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 bg-white px-4 py-3 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8] disabled:opacity-50 ${focusRing}`}
           >
-            <LoaderCircle className="h-4 w-4" />
+            <LoaderCircle
+              aria-hidden="true"
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+            />
             Refresh
           </button>
 
           <Link
             href={`/staff/properties/${property._id}/edit`}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+            className={`inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] ${focusRing}`}
           >
-            <Pencil className="h-4 w-4" />
+            <Pencil aria-hidden="true" className="h-4 w-4" />
             Edit Property
           </Link>
         </div>
@@ -606,7 +786,7 @@ export default function StaffPropertyDetailsPage() {
 
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-gray-500">
               <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-[#C6A15B]" />
+                <MapPin aria-hidden="true" className="h-4 w-4 text-[#C6A15B]" />
                 {property.location.locality
                   ? `${property.location.locality}, `
                   : ""}
@@ -614,12 +794,18 @@ export default function StaffPropertyDetailsPage() {
               </span>
 
               <span className="inline-flex items-center gap-1.5">
-                <Building2 className="h-4 w-4 text-[#C6A15B]" />
+                <Building2
+                  aria-hidden="true"
+                  className="h-4 w-4 text-[#C6A15B]"
+                />
                 {formatLabel(property.propertyType)}
               </span>
 
               <span className="inline-flex items-center gap-1.5">
-                <FileText className="h-4 w-4 text-[#C6A15B]" />
+                <FileText
+                  aria-hidden="true"
+                  className="h-4 w-4 text-[#C6A15B]"
+                />
                 ID: {property._id}
               </span>
             </div>
@@ -659,10 +845,13 @@ export default function StaffPropertyDetailsPage() {
                         type="button"
                         onClick={() => void handleStatusChange(nextStatus)}
                         disabled={statusUpdating}
-                        className="inline-flex items-center justify-center rounded-lg border border-[#123C32]/20 px-4 py-2.5 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-50"
+                        className={`inline-flex items-center justify-center rounded-lg border border-[#123C32]/20 px-4 py-2.5 text-sm font-medium text-[#123C32] transition hover:bg-[#E7EEE8] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
                       >
                         {statusUpdating && (
-                          <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+                          <LoaderCircle
+                            aria-hidden="true"
+                            className="mr-2 h-4 w-4 animate-spin"
+                          />
                         )}
                         {formatLabel(nextStatus)}
                       </button>
@@ -693,7 +882,11 @@ export default function StaffPropertyDetailsPage() {
           )}
 
           {statusSuccess && (
-            <p role="status" className="text-sm text-green-700">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-sm text-green-700"
+            >
               {statusSuccess}
             </p>
           )}
@@ -752,12 +945,15 @@ export default function StaffPropertyDetailsPage() {
                   imageUploading ||
                   property.images.length >= 30
                 }
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50"
+                className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
               >
                 {imageUploading ? (
-                  <LoaderCircle className="h-4 w-4 animate-spin" />
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin"
+                  />
                 ) : (
-                  <Upload className="h-4 w-4" />
+                  <Upload aria-hidden="true" className="h-4 w-4" />
                 )}
                 {imageUploading ? "Uploading..." : "Upload Images"}
               </button>
@@ -776,6 +972,7 @@ export default function StaffPropertyDetailsPage() {
           {imageSuccess && (
             <div
               role="status"
+              aria-live="polite"
               className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700"
             >
               {imageSuccess}
@@ -817,7 +1014,8 @@ export default function StaffPropertyDetailsPage() {
                       type="button"
                       onClick={() => setActiveImage(index)}
                       aria-label={`Preview property image ${index + 1}`}
-                      className="relative block h-40 w-full bg-[#F7F5EF]"
+                      aria-pressed={activeImage === index}
+                      className={`relative block h-40 w-full bg-[#F7F5EF] ${focusRing}`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
@@ -830,7 +1028,10 @@ export default function StaffPropertyDetailsPage() {
 
                       {image.isPrimary && (
                         <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#123C32] px-2.5 py-1 text-[11px] font-semibold text-white">
-                          <Star className="h-3 w-3 fill-current" />
+                          <Star
+                            aria-hidden="true"
+                            className="h-3 w-3 fill-current"
+                          />
                           Primary
                         </span>
                       )}
@@ -852,9 +1053,9 @@ export default function StaffPropertyDetailsPage() {
                           }
                           aria-label={`Move image ${index + 1} earlier`}
                           title="Move earlier"
-                          className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
+                          className={`rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30 ${focusRing}`}
                         >
-                          <ChevronUp className="h-4 w-4" />
+                          <ChevronUp aria-hidden="true" className="h-4 w-4" />
                         </button>
 
                         <button
@@ -867,9 +1068,9 @@ export default function StaffPropertyDetailsPage() {
                           }
                           aria-label={`Move image ${index + 1} later`}
                           title="Move later"
-                          className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
+                          className={`rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30 ${focusRing}`}
                         >
-                          <ChevronDown className="h-4 w-4" />
+                          <ChevronDown aria-hidden="true" className="h-4 w-4" />
                         </button>
 
                         <button
@@ -882,12 +1083,15 @@ export default function StaffPropertyDetailsPage() {
                             Boolean(imageActionId) ||
                             !image.publicId
                           }
-                          className="inline-flex items-center gap-1 rounded-md border border-[#C6A15B]/40 px-2.5 py-2 text-xs font-medium text-[#967337] hover:bg-[#C6A15B]/10 disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`inline-flex items-center gap-1 rounded-md border border-[#C6A15B]/40 px-2.5 py-2 text-xs font-medium text-[#967337] hover:bg-[#C6A15B]/10 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
                         >
                           {imageActionId === image.publicId ? (
-                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                            <LoaderCircle
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 animate-spin"
+                            />
                           ) : (
-                            <Star className="h-3.5 w-3.5" />
+                            <Star aria-hidden="true" className="h-3.5 w-3.5" />
                           )}
                           {image.isPrimary ? "Primary" : "Set primary"}
                         </button>
@@ -898,12 +1102,15 @@ export default function StaffPropertyDetailsPage() {
                           disabled={Boolean(imageActionId) || !image.publicId}
                           aria-label={`Delete image ${index + 1}`}
                           title="Delete image"
-                          className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
                         >
                           {imageActionId === image.publicId ? (
-                            <LoaderCircle className="h-4 w-4 animate-spin" />
+                            <LoaderCircle
+                              aria-hidden="true"
+                              className="h-4 w-4 animate-spin"
+                            />
                           ) : (
-                            <Trash2 className="h-4 w-4" />
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
                           )}
                         </button>
                       </div>
@@ -914,7 +1121,7 @@ export default function StaffPropertyDetailsPage() {
             </>
           ) : (
             <div className="flex min-h-56 flex-col items-center justify-center rounded-xl bg-[#F7F5EF] px-5 text-center text-gray-400">
-              <ImagePlus className="mb-3 h-12 w-12" />
+              <ImagePlus aria-hidden="true" className="mb-3 h-12 w-12" />
               <p className="text-sm font-medium text-gray-600">
                 No property images uploaded yet.
               </p>
@@ -994,9 +1201,9 @@ export default function StaffPropertyDetailsPage() {
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
+            className={`mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8] ${focusRing}`}
           >
-            <MapPin className="h-4 w-4" />
+            <MapPin aria-hidden="true" className="h-4 w-4" />
             View on Google Maps
           </a>
         </DetailSection>
@@ -1077,7 +1284,10 @@ export default function StaffPropertyDetailsPage() {
                 key={amenity}
                 className="inline-flex items-center gap-2 rounded-lg bg-[#E7EEE8] px-4 py-2.5 text-sm text-[#123C32]"
               >
-                <CheckCircle2 className="h-4 w-4 text-[#C6A15B]" />
+                <CheckCircle2
+                  aria-hidden="true"
+                  className="h-4 w-4 text-[#C6A15B]"
+                />
                 {amenity}
               </span>
             ))}
@@ -1095,11 +1305,14 @@ export default function StaffPropertyDetailsPage() {
         >
           <div className="flex items-start gap-3 border-b border-gray-100 py-4">
             <div className="rounded-lg bg-[#E7EEE8] p-2">
-              <UserRound className="h-5 w-5 text-[#123C32]" />
+              <UserRound
+                aria-hidden="true"
+                className="h-5 w-5 text-[#123C32]"
+              />
             </div>
 
-            <div>
-              <p className="text-xs text-gray-400">Assigned Agent</p>
+            <div className="min-w-0">
+              <p className="text-xs text-gray-400">Currently Assigned Agent</p>
               <p className="mt-1 text-sm font-semibold text-gray-800">
                 {property.assignedAgent?.name || "Unassigned"}
               </p>
@@ -1117,6 +1330,126 @@ export default function StaffPropertyDetailsPage() {
               )}
             </div>
           </div>
+
+          {isStaff && (
+            <div className="space-y-4 border-b border-gray-100 py-5">
+              <div>
+                <label
+                  htmlFor="assigned-agent"
+                  className="mb-2 block text-sm font-semibold text-[#123C32]"
+                >
+                  Assign or Reassign Agent
+                </label>
+
+                <select
+                  id="assigned-agent"
+                  value={selectedAgentId}
+                  onChange={(event) => {
+                    setSelectedAgentId(event.target.value);
+                    setAssignmentError("");
+                    setAssignmentSuccess("");
+                  }}
+                  disabled={agentsLoading || assignmentUpdating}
+                  className={`w-full rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 disabled:cursor-not-allowed disabled:bg-gray-50 ${focusRing}`}
+                >
+                  <option value="">Unassigned</option>
+
+                  {property.assignedAgent && !currentAgentIsActive && (
+                    <option value={currentAgentId}>
+                      {property.assignedAgent.name} (currently assigned;
+                      inactive)
+                    </option>
+                  )}
+
+                  {agents.map((agent) => (
+                    <option key={agent._id} value={agent._id}>
+                      {agent.name} ({agent.email})
+                    </option>
+                  ))}
+                </select>
+
+                <p className="mt-2 text-xs text-gray-500">
+                  Select an active Agent to assign this property, or choose
+                  Unassigned to remove the current assignment.
+                </p>
+              </div>
+
+              {agentsLoading && (
+                <p className="flex items-center gap-2 text-xs text-gray-500">
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="h-4 w-4 animate-spin"
+                  />
+                  Loading active Agents...
+                </p>
+              )}
+
+              {agentsError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {agentsError}
+                </p>
+              )}
+
+              {agents.length === 0 && !agentsLoading && !agentsError && (
+                <p className="text-xs text-gray-500">
+                  No active Agents are currently available.
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleAssignmentChange()}
+                  disabled={
+                    agentsLoading ||
+                    assignmentUpdating ||
+                    selectedAgentId === currentAgentId ||
+                    (!selectedAgentId && !currentAgentId)
+                  }
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+                >
+                  {assignmentUpdating ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="h-4 w-4 animate-spin"
+                    />
+                  ) : (
+                    <Save aria-hidden="true" className="h-4 w-4" />
+                  )}
+                  {assignmentUpdating ? "Saving..." : "Save Assignment"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAgentId(currentAgentId);
+                    setAssignmentError("");
+                    setAssignmentSuccess("");
+                  }}
+                  disabled={assignmentUpdating}
+                  className={`rounded-lg border border-gray-200 px-4 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-50 ${focusRing}`}
+                >
+                  Reset
+                </button>
+              </div>
+
+              {assignmentError && (
+                <p role="alert" className="text-sm text-red-600">
+                  {assignmentError}
+                </p>
+              )}
+
+              {assignmentSuccess && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="text-sm text-green-700"
+                >
+                  {assignmentSuccess}
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
             <DetailItem label="Created By" value={property.createdBy?.name} />
@@ -1142,7 +1475,10 @@ export default function StaffPropertyDetailsPage() {
           <div className="space-y-5">
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#E7EEE8] p-2">
-                <CalendarDays className="h-5 w-5 text-[#123C32]" />
+                <CalendarDays
+                  aria-hidden="true"
+                  className="h-5 w-5 text-[#123C32]"
+                />
               </div>
 
               <div>
@@ -1155,7 +1491,7 @@ export default function StaffPropertyDetailsPage() {
 
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#F7F5EF] p-2">
-                <Pencil className="h-5 w-5 text-[#C6A15B]" />
+                <Pencil aria-hidden="true" className="h-5 w-5 text-[#C6A15B]" />
               </div>
 
               <div>
@@ -1168,7 +1504,10 @@ export default function StaffPropertyDetailsPage() {
 
             <div className="flex items-start gap-3">
               <div className="rounded-lg bg-[#E7EEE8] p-2">
-                <ShieldCheck className="h-5 w-5 text-[#123C32]" />
+                <ShieldCheck
+                  aria-hidden="true"
+                  className="h-5 w-5 text-[#123C32]"
+                />
               </div>
 
               <div>
@@ -1186,17 +1525,17 @@ export default function StaffPropertyDetailsPage() {
       <div className="flex flex-wrap justify-between gap-3 rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
         <Link
           href="/staff/properties"
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50"
+          className={`inline-flex items-center gap-2 rounded-lg border border-gray-200 px-5 py-3 text-sm font-medium text-gray-600 hover:bg-gray-50 ${focusRing}`}
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
           Back to Properties
         </Link>
 
         <Link
           href={`/staff/properties/${property._id}/edit`}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143]"
+          className={`inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white hover:bg-[#1B5143] ${focusRing}`}
         >
-          <Pencil className="h-4 w-4" />
+          <Pencil aria-hidden="true" className="h-4 w-4" />
           Edit Property
         </Link>
       </div>

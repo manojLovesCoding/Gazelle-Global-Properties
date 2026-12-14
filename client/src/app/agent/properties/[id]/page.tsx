@@ -10,16 +10,12 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   FileText,
   ImagePlus,
   LoaderCircle,
   MapPin,
   Pencil,
   ShieldCheck,
-  Star,
-  Trash2,
   Upload,
   UserRound,
 } from "lucide-react";
@@ -34,13 +30,6 @@ import {
 } from "@/services/agent-property.service";
 
 import useAdminAuth from "@/hooks/useAdminAuth";
-
-const getInitialImageIndex = (
-  images: AgentProperty["images"],
-): number => {
-  const primaryIndex = images.findIndex((image) => image.isPrimary);
-  return primaryIndex >= 0 ? primaryIndex : 0;
-};
 
 const formatPrice = (property: AgentProperty): string => {
   const formattedAmount = new Intl.NumberFormat("en-IN", {
@@ -160,7 +149,6 @@ export default function AgentPropertyDetailsPage() {
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [fileInputKey, setFileInputKey] = useState(0);
   const [imageUploading, setImageUploading] = useState(false);
-  const [imageActionId, setImageActionId] = useState("");
   const [imageError, setImageError] = useState("");
   const [imageSuccess, setImageSuccess] = useState("");
 
@@ -173,7 +161,16 @@ export default function AgentPropertyDetailsPage() {
       const loadedProperty = response.data.property;
 
       setProperty(loadedProperty);
-      setActiveImage(getInitialImageIndex(loadedProperty.images || []));
+
+      const images = [...(loadedProperty.images || [])].sort(
+        (a, b) => a.order - b.order,
+      );
+
+      const primaryIndex = images.findIndex(
+        (image) => image.isPrimary,
+      );
+
+      setActiveImage(primaryIndex >= 0 ? primaryIndex : 0);
     } catch (loadError: unknown) {
       setProperty(null);
       setError(
@@ -188,6 +185,8 @@ export default function AgentPropertyDetailsPage() {
   }, [propertyId]);
 
   useEffect(() => {
+    if (!propertyId || !isAgent) return;
+
     let active = true;
 
     const fetchProperty = async () => {
@@ -199,18 +198,27 @@ export default function AgentPropertyDetailsPage() {
         const loadedProperty = response.data.property;
 
         setProperty(loadedProperty);
-        setActiveImage(getInitialImageIndex(loadedProperty.images || []));
+
+        const images = [...(loadedProperty.images || [])].sort(
+          (a, b) => a.order - b.order,
+        );
+
+        const primaryIndex = images.findIndex(
+          (image) => image.isPrimary,
+        );
+
+        setActiveImage(primaryIndex >= 0 ? primaryIndex : 0);
         setError("");
       } catch (loadError: unknown) {
-        if (active) {
-          setProperty(null);
-          setError(
-            getApiErrorMessage(
-              loadError,
-              "Unable to load property details. Please try again.",
-            ),
-          );
-        }
+        if (!active) return;
+
+        setProperty(null);
+        setError(
+          getApiErrorMessage(
+            loadError,
+            "Unable to load property details. Please try again.",
+          ),
+        );
       } finally {
         if (active) {
           setLoading(false);
@@ -223,21 +231,7 @@ export default function AgentPropertyDetailsPage() {
     return () => {
       active = false;
     };
-  }, [propertyId]);
-
-  const updateImagesInState = (
-    images: AgentProperty["images"],
-  ) => {
-    const sorted = [...images].sort((a, b) => a.order - b.order);
-
-    setProperty((current) =>
-      current ? { ...current, images: sorted } : current,
-    );
-
-    const primaryIndex = sorted.findIndex((image) => image.isPrimary);
-
-    setActiveImage(primaryIndex >= 0 ? primaryIndex : 0);
-  };
+  }, [propertyId, isAgent]);
 
   const handleUploadImages = async () => {
     if (!property || selectedFiles.length === 0 || imageUploading) {
@@ -294,7 +288,20 @@ export default function AgentPropertyDetailsPage() {
         },
       );
 
-      updateImagesInState(response.data.data.images);
+      const sortedImages = [...response.data.data.images].sort(
+        (a, b) => a.order - b.order,
+      );
+
+      setProperty((current) =>
+        current ? { ...current, images: sortedImages } : current,
+      );
+
+      const primaryIndex = sortedImages.findIndex(
+        (image) => image.isPrimary,
+      );
+
+      setActiveImage(primaryIndex >= 0 ? primaryIndex : 0);
+
       setSelectedFiles([]);
       setFileInputKey((key) => key + 1);
 
@@ -310,151 +317,6 @@ export default function AgentPropertyDetailsPage() {
       );
     } finally {
       setImageUploading(false);
-    }
-  };
-
-  const handleSetPrimaryImage = async (publicId?: string) => {
-    if (!publicId || imageActionId) return;
-
-    try {
-      setImageActionId(publicId);
-      setImageError("");
-      setImageSuccess("");
-
-      const response = await api.patch<{
-        success: boolean;
-        message: string;
-        data: { images: AgentProperty["images"] };
-      }>(
-        `/properties/${encodeURIComponent(propertyId)}/images/primary`,
-        { publicId },
-      );
-
-      updateImagesInState(response.data.data.images);
-
-      setImageSuccess(
-        response.data.message || "Primary image updated.",
-      );
-    } catch (actionError: unknown) {
-      setImageError(
-        getApiErrorMessage(
-          actionError,
-          "Unable to set the primary image. Please try again.",
-        ),
-      );
-    } finally {
-      setImageActionId("");
-    }
-  };
-
-  const handleReorderImage = async (
-    index: number,
-    direction: "up" | "down",
-  ) => {
-    const sortedImages = [...(property?.images || [])].sort(
-      (a, b) => a.order - b.order,
-    );
-
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
-
-    if (
-      targetIndex < 0 ||
-      targetIndex >= sortedImages.length ||
-      imageActionId
-    ) {
-      return;
-    }
-
-    const currentImage = sortedImages[index];
-    const targetImage = sortedImages[targetIndex];
-
-    if (!currentImage?.publicId || !targetImage?.publicId) {
-      setImageError(
-        "Image identifiers are missing. Refresh the property and try again.",
-      );
-      return;
-    }
-
-    const reordered = [...sortedImages];
-
-    [reordered[index], reordered[targetIndex]] = [
-      reordered[targetIndex],
-      reordered[index],
-    ];
-
-    const requestImages = reordered.map((image, order) => ({
-      publicId: image.publicId as string,
-      order,
-    }));
-
-    try {
-      setImageActionId(currentImage.publicId);
-      setImageError("");
-      setImageSuccess("");
-
-      const response = await api.patch<{
-        success: boolean;
-        message: string;
-        data: { images: AgentProperty["images"] };
-      }>(
-        `/properties/${encodeURIComponent(propertyId)}/images/reorder`,
-        { images: requestImages },
-      );
-
-      updateImagesInState(response.data.data.images);
-
-      setImageSuccess(
-        response.data.message || "Gallery order updated.",
-      );
-    } catch (actionError: unknown) {
-      setImageError(
-        getApiErrorMessage(
-          actionError,
-          "Unable to reorder images. Please try again.",
-        ),
-      );
-    } finally {
-      setImageActionId("");
-    }
-  };
-
-  const handleDeleteImage = async (publicId?: string) => {
-    if (!publicId || imageActionId) return;
-
-    const confirmed = window.confirm(
-      "Are you sure you want to permanently delete this property image?",
-    );
-
-    if (!confirmed) return;
-
-    try {
-      setImageActionId(publicId);
-      setImageError("");
-      setImageSuccess("");
-
-      const response = await api.delete<{
-        success: boolean;
-        message: string;
-        data: { images: AgentProperty["images"] };
-      }>(
-        `/properties/${encodeURIComponent(propertyId)}/images`,
-        { data: { publicId } },
-      );
-
-      updateImagesInState(response.data.data.images);
-
-      setImageSuccess(
-        response.data.message || "Image deleted successfully.",
-      );
-    } catch (actionError: unknown) {
-      setImageError(
-        getApiErrorMessage(
-          actionError,
-          "Unable to delete this image. Please try again.",
-        ),
-      );
-    } finally {
-      setImageActionId("");
     }
   };
 
@@ -484,9 +346,7 @@ export default function AgentPropertyDetailsPage() {
           Property Not Available
         </h2>
 
-        <p className="mt-2 text-sm text-gray-500">
-          {error || "The requested property could not be found."}
-        </p>
+        <p className="mt-2 text-sm text-gray-500">{error || "The requested property could not be found."}</p>
 
         <div className="mt-6 flex justify-center gap-3">
           <button
@@ -514,9 +374,22 @@ export default function AgentPropertyDetailsPage() {
 
   const selectedImage = images[activeImage];
 
+  const mapQuery =
+    property.location.latitude !== undefined &&
+    property.location.longitude !== undefined
+      ? `${property.location.latitude},${property.location.longitude}`
+      : [
+          property.location.address,
+          property.location.locality,
+          property.location.city,
+          property.location.state,
+          property.location.country,
+        ]
+          .filter(Boolean)
+          .join(", ");
+
   return (
     <div className="mx-auto max-w-[1500px] space-y-6 p-5 md:p-8">
-      {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <Link
@@ -536,7 +409,7 @@ export default function AgentPropertyDetailsPage() {
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Review your assigned property, manage images and update property
+            Review your assigned property, upload images and update property
             information.
           </p>
         </div>
@@ -562,7 +435,6 @@ export default function AgentPropertyDetailsPage() {
         </div>
       </div>
 
-      {/* Property title and status */}
       <div className="rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm md:p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
           <div className="min-w-0">
@@ -619,10 +491,9 @@ export default function AgentPropertyDetailsPage() {
         </div>
       </div>
 
-      {/* Property image management */}
       <DetailSection
-        title="Property Image Management"
-        description="Upload and organize property photos. JPEG, PNG, and WebP files up to 5 MB each; maximum 30 images per property."
+        title="Property Image Gallery"
+        description="View existing property photos and upload additional images. JPEG, PNG, and WebP files up to 5 MB each; maximum 30 images per property."
       >
         <div className="space-y-5">
           <div className="rounded-xl border border-dashed border-[#123C32]/25 bg-[#F7F5EF]/60 p-4 md:p-5">
@@ -738,6 +609,7 @@ export default function AgentPropertyDetailsPage() {
                       type="button"
                       onClick={() => setActiveImage(index)}
                       aria-label={`Preview property image ${index + 1}`}
+                      aria-pressed={activeImage === index}
                       className="relative block h-40 w-full bg-[#F7F5EF]"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -750,92 +622,16 @@ export default function AgentPropertyDetailsPage() {
                       />
 
                       {image.isPrimary && (
-                        <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#123C32] px-2.5 py-1 text-[11px] font-semibold text-white">
-                          <Star className="h-3 w-3 fill-current" />
-                          Primary
+                        <span className="absolute left-2 top-2 rounded-full bg-[#123C32] px-2.5 py-1 text-[11px] font-semibold text-white">
+                          Primary image
                         </span>
                       )}
                     </button>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+                    <div className="p-3">
                       <span className="text-xs font-medium text-gray-600">
                         Image {index + 1}
                       </span>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleReorderImage(index, "up")
-                          }
-                          disabled={
-                            index === 0 ||
-                            Boolean(imageActionId) ||
-                            !image.publicId
-                          }
-                          aria-label={`Move image ${index + 1} earlier`}
-                          title="Move earlier"
-                          className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <ChevronUp className="h-4 w-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleReorderImage(index, "down")
-                          }
-                          disabled={
-                            index === images.length - 1 ||
-                            Boolean(imageActionId) ||
-                            !image.publicId
-                          }
-                          aria-label={`Move image ${index + 1} later`}
-                          title="Move later"
-                          className="rounded-md border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-30"
-                        >
-                          <ChevronDown className="h-4 w-4" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleSetPrimaryImage(image.publicId)
-                          }
-                          disabled={
-                            image.isPrimary ||
-                            Boolean(imageActionId) ||
-                            !image.publicId
-                          }
-                          className="inline-flex items-center gap-1 rounded-md border border-[#C6A15B]/40 px-2.5 py-2 text-xs font-medium text-[#967337] hover:bg-[#C6A15B]/10 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {imageActionId === image.publicId ? (
-                            <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                          ) : (
-                            <Star className="h-3.5 w-3.5" />
-                          )}
-                          {image.isPrimary ? "Primary" : "Set primary"}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleDeleteImage(image.publicId)
-                          }
-                          disabled={
-                            Boolean(imageActionId) || !image.publicId
-                          }
-                          aria-label={`Delete image ${index + 1}`}
-                          title="Delete image"
-                          className="rounded-md border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          {imageActionId === image.publicId ? (
-                            <LoaderCircle className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
-                        </button>
-                      </div>
                     </div>
                   </div>
                 ))}
@@ -855,45 +651,20 @@ export default function AgentPropertyDetailsPage() {
         </div>
       </DetailSection>
 
-      {/* Main details */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <DetailSection
           title="Property Overview"
           description="Basic classification and listing information"
         >
           <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-            <DetailItem
-              label="Purpose"
-              value={formatLabel(property.purpose)}
-            />
-            <DetailItem
-              label="Category"
-              value={formatLabel(property.category)}
-            />
-            <DetailItem
-              label="Property Type"
-              value={formatLabel(property.propertyType)}
-            />
-            <DetailItem
-              label="Status"
-              value={formatLabel(property.status)}
-            />
-            <DetailItem
-              label="Featured Listing"
-              value={property.isFeatured ? "Yes" : "No"}
-            />
-            <DetailItem
-              label="Price Negotiable"
-              value={property.price.negotiable ? "Yes" : "No"}
-            />
-            <DetailItem
-              label="Currency"
-              value={property.price.currency}
-            />
-            <DetailItem
-              label="Price Frequency"
-              value={formatLabel(property.price.frequency)}
-            />
+            <DetailItem label="Purpose" value={formatLabel(property.purpose)} />
+            <DetailItem label="Category" value={formatLabel(property.category)} />
+            <DetailItem label="Property Type" value={formatLabel(property.propertyType)} />
+            <DetailItem label="Status" value={formatLabel(property.status)} />
+            <DetailItem label="Featured Listing" value={property.isFeatured ? "Yes" : "No"} />
+            <DetailItem label="Price Negotiable" value={property.price.negotiable ? "Yes" : "No"} />
+            <DetailItem label="Currency" value={property.price.currency} />
+            <DetailItem label="Price Frequency" value={formatLabel(property.price.frequency)} />
           </div>
         </DetailSection>
 
@@ -907,35 +678,13 @@ export default function AgentPropertyDetailsPage() {
             <DetailItem label="City" value={property.location.city} />
             <DetailItem label="State" value={property.location.state} />
             <DetailItem label="Country" value={property.location.country} />
-            <DetailItem
-              label="Postal Code"
-              value={property.location.postalCode}
-            />
-            <DetailItem
-              label="Latitude"
-              value={property.location.latitude}
-            />
-            <DetailItem
-              label="Longitude"
-              value={property.location.longitude}
-            />
+            <DetailItem label="Postal Code" value={property.location.postalCode} />
+            <DetailItem label="Latitude" value={property.location.latitude} />
+            <DetailItem label="Longitude" value={property.location.longitude} />
           </div>
 
           <a
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              property.location.latitude !== undefined &&
-                property.location.longitude !== undefined
-                ? `${property.location.latitude},${property.location.longitude}`
-                : [
-                    property.location.address,
-                    property.location.locality,
-                    property.location.city,
-                    property.location.state,
-                    property.location.country,
-                  ]
-                    .filter(Boolean)
-                    .join(", "),
-            )}`}
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#123C32]/15 px-4 py-2.5 text-sm font-medium text-[#123C32] hover:bg-[#E7EEE8]"
@@ -985,26 +734,11 @@ export default function AgentPropertyDetailsPage() {
             <DetailItem label="Bedrooms" value={property.bedrooms} />
             <DetailItem label="Bathrooms" value={property.bathrooms} />
             <DetailItem label="Balconies" value={property.balconies} />
-            <DetailItem
-              label="Furnishing"
-              value={formatLabel(property.furnishing)}
-            />
-            <DetailItem
-              label="Facing Direction"
-              value={formatLabel(property.facing)}
-            />
-            <DetailItem
-              label="Parking Spaces"
-              value={property.parkingSpaces}
-            />
-            <DetailItem
-              label="Floor Number"
-              value={property.floorNumber}
-            />
-            <DetailItem
-              label="Total Floors"
-              value={property.totalFloors}
-            />
+            <DetailItem label="Furnishing" value={formatLabel(property.furnishing)} />
+            <DetailItem label="Facing Direction" value={formatLabel(property.facing)} />
+            <DetailItem label="Parking Spaces" value={property.parkingSpaces} />
+            <DetailItem label="Floor Number" value={property.floorNumber} />
+            <DetailItem label="Total Floors" value={property.totalFloors} />
           </div>
         </DetailSection>
 
@@ -1018,7 +752,6 @@ export default function AgentPropertyDetailsPage() {
         </DetailSection>
       </div>
 
-      {/* Amenities */}
       <DetailSection
         title="Amenities and Facilities"
         description="Features available with this property"
@@ -1042,11 +775,10 @@ export default function AgentPropertyDetailsPage() {
         )}
       </DetailSection>
 
-      {/* Assignment and audit information */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <DetailSection
           title="Assignment Information"
-          description="Your property assignment details"
+          description="Read-only information about your property assignment"
         >
           <div className="flex items-start gap-3 border-b border-gray-100 py-4">
             <div className="rounded-lg bg-[#E7EEE8] p-2">
@@ -1056,7 +788,7 @@ export default function AgentPropertyDetailsPage() {
             <div>
               <p className="text-xs text-gray-400">Assigned Agent</p>
               <p className="mt-1 text-sm font-semibold text-gray-800">
-                {property.assignedAgent?.name || "You"}
+                {property.assignedAgent?.name || "Assignment information unavailable"}
               </p>
 
               {property.assignedAgent?.email && (
@@ -1074,22 +806,10 @@ export default function AgentPropertyDetailsPage() {
           </div>
 
           <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2">
-            <DetailItem
-              label="Created By"
-              value={property.createdBy?.name}
-            />
-            <DetailItem
-              label="Created By Email"
-              value={property.createdBy?.email}
-            />
-            <DetailItem
-              label="Last Updated By"
-              value={property.updatedBy?.name}
-            />
-            <DetailItem
-              label="Updated By Email"
-              value={property.updatedBy?.email}
-            />
+            <DetailItem label="Created By" value={property.createdBy?.name} />
+            <DetailItem label="Created By Email" value={property.createdBy?.email} />
+            <DetailItem label="Last Updated By" value={property.updatedBy?.name} />
+            <DetailItem label="Updated By Email" value={property.updatedBy?.email} />
           </div>
         </DetailSection>
 
@@ -1140,7 +860,6 @@ export default function AgentPropertyDetailsPage() {
         </DetailSection>
       </div>
 
-      {/* Footer actions */}
       <div className="flex flex-wrap justify-between gap-3 rounded-xl border border-[#123C32]/10 bg-white p-5 shadow-sm">
         <Link
           href="/agent/properties"

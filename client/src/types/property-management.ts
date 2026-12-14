@@ -133,6 +133,6 @@ export interface UpdateManagedPropertyInput {
   totalFloors?: number;
   parkingSpaces?: number;
   amenities?: string[];
-  assignedAgent?: string;
+  assignedAgent?: string | null;
   isFeatured?: boolean;
 }
