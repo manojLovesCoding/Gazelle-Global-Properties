@@ -1,11 +1,30 @@
 
-import { ExternalLink, MapPin } from "lucide-react";
+"use client";
+
+import dynamic from "next/dynamic";
+import {
+  ExternalLink,
+  MapPin,
+  Navigation,
+} from "lucide-react";
 
 import type { PropertyLocation as PropertyLocationType } from "@/types/property";
 
 interface PropertyLocationProps {
   location: PropertyLocationType;
 }
+
+const PropertyMap = dynamic(
+  () => import("./PropertyMap"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[320px] items-center justify-center rounded-xl bg-[#F7F5EF] text-sm text-gray-500 md:h-[400px]">
+        Loading property map...
+      </div>
+    ),
+  },
+);
 
 export default function PropertyLocation({
   location,
@@ -21,13 +40,26 @@ export default function PropertyLocation({
 
   const coordinatesAvailable =
     typeof location.latitude === "number" &&
-    typeof location.longitude === "number";
+    typeof location.longitude === "number" &&
+    Number.isFinite(location.latitude) &&
+    Number.isFinite(location.longitude) &&
+    location.latitude >= -90 &&
+    location.latitude <= 90 &&
+    location.longitude >= -180 &&
+    location.longitude <= 180;
 
   const mapQuery = coordinatesAvailable
     ? `${location.latitude},${location.longitude}`
     : addressParts.join(", ");
 
-  const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const openStreetMapUrl =
+    `https://www.openstreetmap.org/search?query=${encodeURIComponent(mapQuery)}`;
+
+  const directionsUrl =
+    `https://www.openstreetmap.org/directions?to=${encodeURIComponent(mapQuery)}`;
+
+  const address =
+    addressParts.join(", ") || "Location details unavailable.";
 
   return (
     <section className="rounded-2xl border border-[#123C32]/10 bg-white p-6 shadow-sm md:p-8">
@@ -53,9 +85,7 @@ export default function PropertyLocation({
 
           <div>
             <p className="text-sm leading-7 text-gray-700">
-              {addressParts.length > 0
-                ? addressParts.join(", ")
-                : "Location details unavailable."}
+              {address}
             </p>
 
             {coordinatesAvailable && (
@@ -68,16 +98,39 @@ export default function PropertyLocation({
         </div>
       </div>
 
-      {addressParts.length > 0 && (
-        <a
-          href={googleMapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
-        >
-          View on Google Maps
-          <ExternalLink className="h-4 w-4" />
-        </a>
+      {coordinatesAvailable && (
+        <div className="mt-5">
+          <PropertyMap
+            latitude={location.latitude!}
+            longitude={location.longitude!}
+            title="Property Location"
+            address={address}
+          />
+        </div>
+      )}
+
+      {mapQuery && (
+        <div className="mt-5 flex flex-wrap gap-3">
+          <a
+            href={openStreetMapUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#123C32] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#1B5143]"
+          >
+            View on OpenStreetMap
+            <ExternalLink className="h-4 w-4" />
+          </a>
+
+          <a
+            href={directionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#123C32]/20 px-5 py-3 text-sm font-medium text-[#123C32] transition hover:bg-[#123C32]/5"
+          >
+            Get Directions
+            <Navigation className="h-4 w-4" />
+          </a>
+        </div>
       )}
     </section>
   );

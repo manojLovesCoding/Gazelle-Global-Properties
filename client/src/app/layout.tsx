@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 
 import { PublicSettingsProvider } from "@/components/layout/PublicSettingsProvider";
 
+import "leaflet/dist/leaflet.css";
 import "./globals.css";
 
 const inter = Inter({
