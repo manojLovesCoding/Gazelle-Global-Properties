@@ -1,0 +1,394 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Property Page SEO Inspection Documentation</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f6fa;
+    color: #263445;
+    line-height: 1.7;
+}
+
+header {
+    background: #17365d;
+    color: white;
+    padding: 35px 8%;
+}
+
+header h1 {
+    font-size: 28px;
+    margin-bottom: 8px;
+}
+
+header p {
+    color: #dbeafe;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 0 20px;
+}
+
+.section {
+    background: white;
+    padding: 25px;
+    margin-bottom: 22px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+}
+
+h2 {
+    color: #17365d;
+    margin-bottom: 15px;
+    font-size: 21px;
+}
+
+h3 {
+    margin: 18px 0 8px;
+    color: #24558a;
+}
+
+p {
+    margin-bottom: 12px;
+}
+
+ul, ol {
+    padding-left: 25px;
+    margin-bottom: 15px;
+}
+
+li {
+    margin-bottom: 7px;
+}
+
+code {
+    background: #edf2f7;
+    padding: 3px 6px;
+    border-radius: 4px;
+}
+
+pre {
+    background: #172334;
+    color: #d6e7ff;
+    padding: 18px;
+    border-radius: 7px;
+    overflow-x: auto;
+    margin: 12px 0;
+    font-size: 13px;
+}
+
+.info {
+    background: #eaf3ff;
+    border-left: 4px solid #2878c7;
+    padding: 15px;
+    margin: 15px 0;
+}
+
+.warning {
+    background: #fff5df;
+    border-left: 4px solid #e5a000;
+    padding: 15px;
+    margin: 15px 0;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th, td {
+    border: 1px solid #dce3ec;
+    padding: 12px;
+    text-align: left;
+}
+
+th {
+    background: #eaf0f8;
+}
+
+.status {
+    color: #18804b;
+    font-weight: bold;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #718096;
+}
+
+@media(max-width: 650px) {
+    header {
+        padding: 25px 20px;
+    }
+
+    header h1 {
+        font-size: 23px;
+    }
+
+    .section {
+        padding: 17px;
+    }
+
+    table {
+        font-size: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <h1>Property Page SEO Inspection</h1>
+    <p>Technical Documentation – HTML Source Code Verification</p>
+</header>
+
+<div class="container">
+
+    <div class="section">
+        <h2>1. Objective</h2>
+
+        <p>
+        The purpose of this documentation is to explain how
+        to inspect an individual published property page and
+        verify its SEO metadata using HTML source code.
+        </p>
+
+        <p>SEO elements to be verified:</p>
+
+        <ul>
+            <li>Page Title</li>
+            <li>Meta Description</li>
+            <li>Canonical URL</li>
+            <li>Open Graph Title</li>
+            <li>Open Graph Description</li>
+            <li>Open Graph Image</li>
+            <li>Open Graph URL</li>
+            <li>Open Graph Type</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>2. Open Published Property Page</h2>
+
+        <ol>
+            <li>Open Google Chrome browser.</li>
+            <li>Visit the website.</li>
+            <li>Navigate to an individual property detail page.</li>
+            <li>Copy the published property URL.</li>
+        </ol>
+
+        <div class="info">
+            <strong>Example URL:</strong><br>
+            https://example.com/property/luxury-apartment-bangalore
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>3. Inspect HTML Page Source</h2>
+
+        <ol>
+            <li>Right-click on the property page.</li>
+            <li>Select View Page Source.</li>
+            <li>Alternatively, press Ctrl + U.</li>
+            <li>A new browser tab will display the HTML source.</li>
+            <li>Press Ctrl + F to search for SEO tags.</li>
+        </ol>
+
+        <div class="info">
+            <strong>Note:</strong> Inspect the HTML inside the
+            &lt;head&gt; section.
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>4. Verify Page Title</h2>
+
+        <p>Search for the HTML title tag.</p>
+
+<pre>
+&lt;title&gt;
+Luxury Apartment in Bangalore | ABC Properties
+&lt;/title&gt;
+</pre>
+
+        <strong>Expected result:</strong>
+
+        <ul>
+            <li>Title should be relevant to the property.</li>
+            <li>Title should be unique for each property.</li>
+            <li>Title should not be empty.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>5. Verify Meta Description</h2>
+
+        <p>Search for name="description".</p>
+
+<pre>
+&lt;meta name="description"
+content="Explore luxury apartments in Bangalore
+with modern amenities and excellent connectivity."&gt;
+</pre>
+
+        <strong>Expected result:</strong>
+
+        <ul>
+            <li>Description should be property-specific.</li>
+            <li>It should clearly explain the property.</li>
+            <li>Avoid duplicate descriptions.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>6. Verify Canonical URL</h2>
+
+<pre>
+&lt;link rel="canonical"
+href="https://example.com/property/
+luxury-apartment-bangalore"&gt;
+</pre>
+
+        <strong>Expected result:</strong>
+
+        <ul>
+            <li>Canonical URL should be present.</li>
+            <li>URL should point to the preferred property page.</li>
+            <li>Verify that the canonical URL is correct.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>7. Verify Open Graph Metadata</h2>
+
+        <p>Search for property="og:" in the HTML source.</p>
+
+<pre>
+&lt;meta property="og:title"
+content="Luxury Apartment in Bangalore"&gt;
+
+&lt;meta property="og:description"
+content="Explore this premium apartment in Bangalore."&gt;
+
+&lt;meta property="og:image"
+content="https://example.com/images/property.jpg"&gt;
+
+&lt;meta property="og:url"
+content="https://example.com/property/luxury-apartment-bangalore"&gt;
+
+&lt;meta property="og:type"
+content="website"&gt;
+</pre>
+
+        <strong>Expected result:</strong>
+
+        <ul>
+            <li>OG Title should be relevant.</li>
+            <li>OG Description should be available.</li>
+            <li>OG Image should load correctly.</li>
+            <li>OG URL should match the published URL.</li>
+            <li>OG Type should be appropriate for the page.</li>
+        </ul>
+    </div>
+
+    <div class="section">
+        <h2>8. SEO Verification Checklist</h2>
+
+        <table>
+            <tr>
+                <th>SEO Element</th>
+                <th>Expected Result</th>
+                <th>Status</th>
+            </tr>
+
+            <tr>
+                <td>Page Title</td>
+                <td>Unique property title</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>Meta Description</td>
+                <td>Property-specific description</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>Canonical URL</td>
+                <td>Correct preferred URL</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>OG Title</td>
+                <td>Correct social title</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>OG Description</td>
+                <td>Correct social description</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>OG Image</td>
+                <td>Correct property image</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>OG URL</td>
+                <td>Correct property URL</td>
+                <td class="status">Verify</td>
+            </tr>
+
+            <tr>
+                <td>OG Type</td>
+                <td>Appropriate content type</td>
+                <td class="status">Verify</td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="section">
+        <h2>9. Final Validation</h2>
+
+        <p>
+        After completing the inspection, document the
+        extracted metadata and report any missing,
+        incorrect or duplicate SEO tags to the development team.
+        </p>
+
+        <div class="warning">
+            <strong>Important:</strong>
+            Verify both the original HTML source and the
+            rendered page when the website uses JavaScript
+            rendering.
+        </div>
+    </div>
+
+</div>
+
+<footer>
+    Property Page SEO Inspection Documentation
+</footer>
+
+</body>
+</html>
