@@ -1,20 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Real Estate Management Platform | README</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Documentation for the Gazelle Global Properties real estate management platform.">
+  <title>Gazelle Global Properties | README</title>
   <style>
     :root {
       --ink: #172033;
       --muted: #5d687b;
       --line: #e2e7ef;
-      --surface: #f6f8fb;
+      --surface: #f5f7fb;
       --brand: #2457d6;
       --brand-soft: #eaf0ff;
-      --green: #147d55;
+      --success: #147d55;
+      --warning-bg: #fff8e8;
+      --warning-line: #e7b64b;
     }
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       background: var(--surface);
@@ -25,34 +29,36 @@
     header {
       padding: 48px;
       border-radius: 22px;
-      color: white;
+      color: #fff;
       background: linear-gradient(135deg, #172b59, #2457d6);
       box-shadow: 0 14px 36px rgba(25, 53, 112, .16);
     }
-    header .eyebrow { color: #cbd8ff; font-size: .78rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+    .eyebrow {
+      color: #cbd8ff; font-size: .78rem; font-weight: 750;
+      letter-spacing: .13em; text-transform: uppercase;
+    }
     h1 { margin: 10px 0 12px; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.12; }
     header p { max-width: 760px; margin: 0; color: #e4eaff; font-size: 1.05rem; }
-    nav {
-      display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0;
-    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 24px; }
+    .stat { padding: 17px; border: 1px solid rgba(255,255,255,.25); border-radius: 13px; background: rgba(255,255,255,.1); }
+    .stat strong { display: block; font-size: 1.8rem; line-height: 1.2; }
+    .stat span { color: #dce5ff; font-size: .9rem; }
+    nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
     nav a {
       padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px;
-      background: white; color: var(--brand); text-decoration: none; font-size: .9rem; font-weight: 650;
+      background: #fff; color: var(--brand); text-decoration: none; font-size: .9rem; font-weight: 650;
     }
+    nav a:hover { background: var(--brand-soft); }
     section, .panel {
       margin: 18px 0; padding: 28px; border: 1px solid var(--line);
-      border-radius: 16px; background: white;
+      border-radius: 16px; background: #fff;
     }
     h2 { margin: 0 0 16px; font-size: 1.55rem; }
     h3 { margin: 22px 0 8px; font-size: 1.08rem; }
     p { margin: 8px 0 12px; }
     .muted { color: var(--muted); }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
-    .stat { padding: 17px; border: 1px solid rgba(255,255,255,.25); border-radius: 13px; background: rgba(255,255,255,.1); }
-    .stat strong { display: block; font-size: 1.8rem; line-height: 1.2; }
-    .stat span { color: #dce5ff; font-size: .9rem; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .tech-card { padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }
+    .tech-card { padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: #fff; min-width: 0; }
     .tech-card h3 { margin: 0 0 8px; }
     .tag {
       display: inline-block; margin: 4px 5px 4px 0; padding: 5px 9px;
@@ -62,16 +68,36 @@
     th, td { padding: 12px 13px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
     th { background: #f2f5fa; color: #354158; font-size: .88rem; }
     td:first-child { width: 54px; color: var(--muted); }
-    td:nth-child(2) { width: 150px; font-weight: 700; }
-    .note { padding: 14px 16px; border-left: 4px solid var(--brand); border-radius: 8px; background: #f2f6ff; color: #33415f; }
-    code { padding: 2px 6px; border-radius: 5px; background: #f0f2f6; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
+    td:nth-child(2) { width: 170px; font-weight: 700; }
+    .note {
+      padding: 14px 16px; border-left: 4px solid var(--brand);
+      border-radius: 8px; background: #f2f6ff; color: #33415f;
+    }
+    .warning { background: var(--warning-bg); border-left-color: var(--warning-line); }
+    code {
+      padding: 2px 6px; border-radius: 5px; background: #f0f2f6;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em;
+      overflow-wrap: anywhere;
+    }
+    .live-link {
+      display: inline-block; margin-top: 4px; padding: 11px 17px; border-radius: 9px;
+      background: var(--brand); color: white; font-weight: 700; text-decoration: none;
+    }
+    .live-link:hover { background: #1946b8; }
+    .credential {
+      padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcff;
+    }
+    .credential h3 { margin: 0 0 9px; }
+    .credential p { margin: 5px 0; overflow-wrap: anywhere; }
+    .role { color: var(--success); font-weight: 750; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
     footer { padding: 24px 8px 8px; color: var(--muted); text-align: center; font-size: .88rem; }
     @media (max-width: 700px) {
       .container { width: min(100% - 22px, 1080px); margin: 18px auto; }
       header { padding: 30px 23px; }
       section, .panel { padding: 20px; }
       .grid, .stats { grid-template-columns: 1fr; }
-      table { display: block; overflow-x: auto; white-space: normal; }
+      table { display: block; overflow-x: auto; }
+      td:nth-child(2) { min-width: 140px; }
     }
   </style>
 </head>
@@ -79,10 +105,10 @@
   <main class="container">
     <header>
       <div class="eyebrow">Project Documentation</div>
-      <h1>Real Estate Management Platform</h1>
+      <h1>Gazelle Global Properties</h1>
       <p>
-        A role-based real estate management application for managing property listings,
-        customer enquiries and team workflows through dedicated Admin, Staff and Agent workspaces.
+        A role-based real estate management platform for managing property listings,
+        customer enquiries and team workflows through dedicated Admin, Staff and Real Estate Agent workspaces.
       </p>
       <div class="stats">
         <div class="stat"><strong>3</strong><span>Role-based workspaces</span></div>
@@ -93,17 +119,18 @@
 
     <nav aria-label="Page sections">
       <a href="#overview">Overview</a>
+      <a href="#demo">Live Demo</a>
       <a href="#features">Modules</a>
       <a href="#stack">Technology Stack</a>
-      <a href="#structure">Architecture</a>
+      <a href="#architecture">Architecture</a>
       <a href="#commands">Commands</a>
     </nav>
 
     <section id="overview">
       <h2>1. Project Overview</h2>
       <p>
-        This platform provides a centralized workspace for property and enquiry management.
-        Access is separated by user role so that administrators, staff members and agents can
+        Gazelle Global Properties provides a centralized workspace for property and enquiry management.
+        Access is separated by user role so administrators, staff members and real estate agents can
         work with the information and actions assigned to them.
       </p>
       <p class="muted">
@@ -112,12 +139,46 @@
       </p>
       <div class="note">
         <strong>Role separation:</strong> Admin manages the platform and team; Staff manages
-        property records and enquiries; Agents work with their assigned properties and enquiries.
+        property records and enquiries; Real Estate Agents work with their assigned properties and enquiries.
       </div>
     </section>
 
+    <section id="demo">
+      <h2>2. Live Website &amp; Demo Credentials</h2>
+      <p>Open the deployed application using the link below:</p>
+      <a class="live-link" href="https://gazelle-global-properties.vercel.app/" target="_blank" rel="noopener noreferrer">
+        Visit Gazelle Global Properties
+      </a>
+      <h3>Demo login accounts</h3>
+      <div class="grid">
+        <div class="credential">
+          <div class="role">Administrator</div>
+          <h3>Admin</h3>
+          <p><strong>Email:</strong> admin@gazelleglobalproperties.com</p>
+          <p><strong>Password:</strong> admin@gazelleglobalproperties.com</p>
+        </div>
+        <div class="credential">
+          <div class="role">Staff workspace</div>
+          <h3>Staff</h3>
+          <p><strong>Email:</strong> john@gazelleglobalproperties.com</p>
+          <p><strong>Password:</strong> StrongPassword123!</p>
+        </div>
+        <div class="credential">
+          <div class="role">Agent workspace</div>
+          <h3>Real Estate Agent</h3>
+          <p><strong>Email:</strong> sarah@gazelleglobalproperties.com</p>
+          <p><strong>Password:</strong> StrongPassword123!</p>
+        </div>
+      </div>
+      <p class="note warning">
+        <strong>Demo account notice:</strong> These credentials are included for demonstration
+        purposes. Do not use these passwords for real accounts or production systems. If these
+        accounts are publicly accessible, change or rotate the passwords when they are no longer needed.
+      </p>
+    </section>
+
     <section id="features">
-      <h2>2. Application Modules</h2>
+      <h2>3. Application Modules</h2>
       <h3>Admin Module — 7 pages</h3>
       <table>
         <thead><tr><th>No.</th><th>Page</th><th>Functionality</th></tr></thead>
@@ -145,7 +206,7 @@
         </tbody>
       </table>
 
-      <h3>Agent Module — 6 pages</h3>
+      <h3>Real Estate Agent Module — 6 pages</h3>
       <table>
         <thead><tr><th>No.</th><th>Page</th><th>Functionality</th></tr></thead>
         <tbody>
@@ -161,7 +222,7 @@
     </section>
 
     <section id="stack">
-      <h2>3. Technology Stack</h2>
+      <h2>4. Technology Stack</h2>
       <div class="grid">
         <div class="tech-card">
           <h3>Client-side</h3>
@@ -228,8 +289,8 @@
       </p>
     </section>
 
-    <section id="structure">
-      <h2>4. High-level Architecture</h2>
+    <section id="architecture">
+      <h2>5. High-level Architecture</h2>
       <div class="panel">
         <p><strong>Client application</strong> — Next.js, React and TypeScript user interface.</p>
         <p style="text-align:center;color:#8190a8;font-size:1.4rem;margin:0">↕</p>
@@ -246,7 +307,7 @@
     </section>
 
     <section id="commands">
-      <h2>5. Development Commands</h2>
+      <h2>6. Development Commands</h2>
       <div class="grid">
         <div class="tech-card">
           <h3>Client</h3>
@@ -273,7 +334,7 @@
     </section>
 
     <footer>
-      Real Estate Management Platform — Project README
+      Gazelle Global Properties — Project README
     </footer>
   </main>
 </body>
