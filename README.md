@@ -1,341 +1,359 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Documentation for the Gazelle Global Properties real estate management platform.">
-  <title>Gazelle Global Properties | README</title>
-  <style>
-    :root {
-      --ink: #172033;
-      --muted: #5d687b;
-      --line: #e2e7ef;
-      --surface: #f5f7fb;
-      --brand: #2457d6;
-      --brand-soft: #eaf0ff;
-      --success: #147d55;
-      --warning-bg: #fff8e8;
-      --warning-line: #e7b64b;
-    }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      background: var(--surface);
-      color: var(--ink);
-      font: 16px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    }
-    .container { width: min(1080px, calc(100% - 36px)); margin: 42px auto; }
-    header {
-      padding: 48px;
-      border-radius: 22px;
-      color: #fff;
-      background: linear-gradient(135deg, #172b59, #2457d6);
-      box-shadow: 0 14px 36px rgba(25, 53, 112, .16);
-    }
-    .eyebrow {
-      color: #cbd8ff; font-size: .78rem; font-weight: 750;
-      letter-spacing: .13em; text-transform: uppercase;
-    }
-    h1 { margin: 10px 0 12px; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.12; }
-    header p { max-width: 760px; margin: 0; color: #e4eaff; font-size: 1.05rem; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 24px; }
-    .stat { padding: 17px; border: 1px solid rgba(255,255,255,.25); border-radius: 13px; background: rgba(255,255,255,.1); }
-    .stat strong { display: block; font-size: 1.8rem; line-height: 1.2; }
-    .stat span { color: #dce5ff; font-size: .9rem; }
-    nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 22px 0; }
-    nav a {
-      padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px;
-      background: #fff; color: var(--brand); text-decoration: none; font-size: .9rem; font-weight: 650;
-    }
-    nav a:hover { background: var(--brand-soft); }
-    section, .panel {
-      margin: 18px 0; padding: 28px; border: 1px solid var(--line);
-      border-radius: 16px; background: #fff;
-    }
-    h2 { margin: 0 0 16px; font-size: 1.55rem; }
-    h3 { margin: 22px 0 8px; font-size: 1.08rem; }
-    p { margin: 8px 0 12px; }
-    .muted { color: var(--muted); }
-    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .tech-card { padding: 18px; border: 1px solid var(--line); border-radius: 13px; background: #fff; min-width: 0; }
-    .tech-card h3 { margin: 0 0 8px; }
-    .tag {
-      display: inline-block; margin: 4px 5px 4px 0; padding: 5px 9px;
-      border-radius: 7px; background: var(--brand-soft); color: #2349a6; font-size: .84rem;
-    }
-    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    th, td { padding: 12px 13px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-    th { background: #f2f5fa; color: #354158; font-size: .88rem; }
-    td:first-child { width: 54px; color: var(--muted); }
-    td:nth-child(2) { width: 170px; font-weight: 700; }
-    .note {
-      padding: 14px 16px; border-left: 4px solid var(--brand);
-      border-radius: 8px; background: #f2f6ff; color: #33415f;
-    }
-    .warning { background: var(--warning-bg); border-left-color: var(--warning-line); }
-    code {
-      padding: 2px 6px; border-radius: 5px; background: #f0f2f6;
-      font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em;
-      overflow-wrap: anywhere;
-    }
-    .live-link {
-      display: inline-block; margin-top: 4px; padding: 11px 17px; border-radius: 9px;
-      background: var(--brand); color: white; font-weight: 700; text-decoration: none;
-    }
-    .live-link:hover { background: #1946b8; }
-    .credential {
-      padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcff;
-    }
-    .credential h3 { margin: 0 0 9px; }
-    .credential p { margin: 5px 0; overflow-wrap: anywhere; }
-    .role { color: var(--success); font-weight: 750; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
-    footer { padding: 24px 8px 8px; color: var(--muted); text-align: center; font-size: .88rem; }
-    @media (max-width: 700px) {
-      .container { width: min(100% - 22px, 1080px); margin: 18px auto; }
-      header { padding: 30px 23px; }
-      section, .panel { padding: 20px; }
-      .grid, .stats { grid-template-columns: 1fr; }
-      table { display: block; overflow-x: auto; }
-      td:nth-child(2) { min-width: 140px; }
-    }
-  </style>
-</head>
-<body>
-  <main class="container">
-    <header>
-      <div class="eyebrow">Project Documentation</div>
-      <h1>Gazelle Global Properties</h1>
-      <p>
-        A role-based real estate management platform for managing property listings,
-        customer enquiries and team workflows through dedicated Admin, Staff and Real Estate Agent workspaces.
-      </p>
-      <div class="stats">
-        <div class="stat"><strong>3</strong><span>Role-based workspaces</span></div>
-        <div class="stat"><strong>19</strong><span>Documented pages</span></div>
-        <div class="stat"><strong>2</strong><span>Application layers</span></div>
-      </div>
-    </header>
+🏡 Gazelle Global Properties
 
-    <nav aria-label="Page sections">
-      <a href="#overview">Overview</a>
-      <a href="#demo">Live Demo</a>
-      <a href="#features">Modules</a>
-      <a href="#stack">Technology Stack</a>
-      <a href="#architecture">Architecture</a>
-      <a href="#commands">Commands</a>
-    </nav>
+<h3 align="center">A Modern Real Estate Property Management Platform</h3>
 
-    <section id="overview">
-      <h2>1. Project Overview</h2>
-      <p>
-        Gazelle Global Properties provides a centralized workspace for property and enquiry management.
-        Access is separated by user role so administrators, staff members and real estate agents can
-        work with the information and actions assigned to them.
-      </p>
-      <p class="muted">
-        The client application is built with Next.js, React and TypeScript. The server application
-        uses Node.js, Express, TypeScript and MongoDB through Mongoose.
-      </p>
-      <div class="note">
-        <strong>Role separation:</strong> Admin manages the platform and team; Staff manages
-        property records and enquiries; Real Estate Agents work with their assigned properties and enquiries.
-      </div>
-    </section>
+<p align="center">
+A full-stack web application designed to simplify property management operations, including property listings, user management, enquiries, and administrative activities.
+</p>
 
-    <section id="demo">
-      <h2>2. Live Website &amp; Demo Credentials</h2>
-      <p>Open the deployed application using the link below:</p>
-      <a class="live-link" href="https://gazelle-global-properties.vercel.app/" target="_blank" rel="noopener noreferrer">
-        Visit Gazelle Global Properties
-      </a>
-      <h3>Demo login accounts</h3>
-      <div class="grid">
-        <div class="credential">
-          <div class="role">Administrator</div>
-          <h3>Admin</h3>
-          <p><strong>Email:</strong> admin@gazelleglobalproperties.com</p>
-          <p><strong>Password:</strong> admin@gazelleglobalproperties.com</p>
-        </div>
-        <div class="credential">
-          <div class="role">Staff workspace</div>
-          <h3>Staff</h3>
-          <p><strong>Email:</strong> john@gazelleglobalproperties.com</p>
-          <p><strong>Password:</strong> StrongPassword123!</p>
-        </div>
-        <div class="credential">
-          <div class="role">Agent workspace</div>
-          <h3>Real Estate Agent</h3>
-          <p><strong>Email:</strong> sarah@gazelleglobalproperties.com</p>
-          <p><strong>Password:</strong> StrongPassword123!</p>
-        </div>
-      </div>
-      <p class="note warning">
-        <strong>Demo account notice:</strong> These credentials are included for demonstration
-        purposes. Do not use these passwords for real accounts or production systems. If these
-        accounts are publicly accessible, change or rotate the passwords when they are no longer needed.
-      </p>
-    </section>
+<p align="center">
+<img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js" />
+<img src="https://img.shields.io/badge/React-19-61DAFB?logo=react" alt="React" />
+<img src="https://img.shields.io/badge/TypeScript-5-blue?logo=typescript" alt="TypeScript" />
+<img src="https://img.shields.io/badge/Node.js-Backend-green?logo=node.js" alt="Node.js" />
+<img src="https://img.shields.io/badge/Express.js-5-black?logo=express" alt="Express" />
+<img src="https://img.shields.io/badge/MongoDB-Database-green?logo=mongodb" alt="MongoDB" />
+</p>
 
-    <section id="features">
-      <h2>3. Application Modules</h2>
-      <h3>Admin Module — 7 pages</h3>
-      <table>
-        <thead><tr><th>No.</th><th>Page</th><th>Functionality</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>Dashboard</td><td>Displays platform statistics and shortcuts to key management areas.</td></tr>
-          <tr><td>2</td><td>Properties</td><td>Lists and filters properties, with search, status, Agent details and pagination.</td></tr>
-          <tr><td>3</td><td>Edit Property</td><td>Updates property details, pricing, location, specifications, amenities, Agent assignment and featured status.</td></tr>
-          <tr><td>4</td><td>Enquiry Management</td><td>Searches and filters customer enquiries and displays their status and assigned Agent.</td></tr>
-          <tr><td>5</td><td>Team Members</td><td>Lists Staff and Agents with role, account-status filters and search.</td></tr>
-          <tr><td>6</td><td>Create Team Member</td><td>Creates a Staff or Agent account with basic account details and an initial password.</td></tr>
-          <tr><td>7</td><td>Team Member Details</td><td>Edits team member details and supports account activation or deactivation.</td></tr>
-        </tbody>
-      </table>
+<h2 align="center">✨ Features</h2>
 
-      <h3>Staff Module — 6 pages documented</h3>
-      <table>
-        <thead><tr><th>No.</th><th>Page</th><th>Functionality</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>Property Management</td><td>Lists properties with search, filters, status, pricing and pagination.</td></tr>
-          <tr><td>2</td><td>Add New Property</td><td>Creates a property with pricing, location, specifications, amenities and optional Agent assignment.</td></tr>
-          <tr><td>3</td><td>Property Details</td><td>Displays property information and supports status changes, image management and Agent assignment.</td></tr>
-          <tr><td>4</td><td>Edit Property</td><td>Updates property details, pricing, location, specifications, amenities and Agent assignment.</td></tr>
-          <tr><td>5</td><td>Enquiry Management</td><td>Lists customer enquiries with search, filters and pagination.</td></tr>
-          <tr><td>6</td><td>Enquiry Details &amp; Management</td><td>Displays enquiry and customer details; supports status updates, internal notes and Agent assignment.</td></tr>
-        </tbody>
-      </table>
+<table>
+<tr>
+<td width="50%">🏠 Property Listing & Management</td>
+<td width="50%">👥 User & Role-Based Access</td>
+</tr>
+<tr>
+<td>📩 Property Enquiry Management</td>
+<td>🖼️ Cloudinary Image Uploads</td>
+</tr>
+<tr>
+<td>📍 Interactive Property Maps</td>
+<td>🔐 Secure Authentication</td>
+</tr>
+<tr>
+<td>📊 Administrative Dashboard</td>
+<td>📧 Email Integration</td>
+</tr>
+</table>
 
-      <h3>Real Estate Agent Module — 6 pages</h3>
-      <table>
-        <thead><tr><th>No.</th><th>Page</th><th>Functionality</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td>Dashboard</td><td>Displays the Agent's assigned property and enquiry statistics with workspace shortcuts.</td></tr>
-          <tr><td>2</td><td>My Properties</td><td>Lists assigned properties with search, filters, pricing, status and pagination.</td></tr>
-          <tr><td>3</td><td>Property Details</td><td>Displays property information, images, location, specifications and amenities; supports image management.</td></tr>
-          <tr><td>4</td><td>Edit Property</td><td>Updates permitted property details, pricing, location, specifications and amenities.</td></tr>
-          <tr><td>5</td><td>My Enquiries</td><td>Lists assigned customer enquiries with search, purpose/status filters and pagination.</td></tr>
-          <tr><td>6</td><td>Enquiry Details &amp; Management</td><td>Displays customer and property details and supports enquiry status updates and internal notes.</td></tr>
-        </tbody>
-      </table>
-      <p class="muted">Note: The Staff Dashboard file has not been included in the pages documented so far.</p>
-    </section>
+<h2 align="center">🛠️ Tech Stack</h2>
 
-    <section id="stack">
-      <h2>4. Technology Stack</h2>
-      <div class="grid">
-        <div class="tech-card">
-          <h3>Client-side</h3>
-          <p class="muted">Next.js application</p>
-          <span class="tag">Next.js 16</span><span class="tag">React 19</span>
-          <span class="tag">TypeScript 5</span><span class="tag">Tailwind CSS 4</span>
-          <span class="tag">Axios</span><span class="tag">React Hook Form</span>
-          <span class="tag">Zod</span><span class="tag">Leaflet</span>
-          <span class="tag">React Leaflet</span><span class="tag">Lucide React</span>
-          <span class="tag">Sonner</span>
-          <p><strong>Supporting tools:</strong> ESLint, Tailwind Turbopack integration and React/Node type definitions.</p>
-        </div>
-        <div class="tech-card">
-          <h3>Server-side</h3>
-          <p class="muted">Node.js and Express API</p>
-          <span class="tag">Node.js</span><span class="tag">Express 5</span>
-          <span class="tag">TypeScript</span><span class="tag">MongoDB</span>
-          <span class="tag">Mongoose</span><span class="tag">JWT</span>
-          <span class="tag">bcryptjs</span><span class="tag">Zod</span>
-          <span class="tag">Multer</span><span class="tag">Cloudinary</span>
-          <span class="tag">Nodemailer</span><span class="tag">Helmet</span>
-          <span class="tag">CORS</span><span class="tag">Rate Limit</span>
-          <span class="tag">Cookie Parser</span><span class="tag">dotenv</span>
-          <p><strong>Supporting tools:</strong> tsx, nodemon and TypeScript type packages.</p>
-        </div>
-      </div>
+<h3>Frontend</h3>
 
-      <h3>Client-side package highlights</h3>
-      <table>
-        <thead><tr><th>Technology</th><th>Purpose</th></tr></thead>
-        <tbody>
-          <tr><td>Next.js</td><td>React framework for the client application and routing.</td></tr>
-          <tr><td>React</td><td>Component-based user interface.</td></tr>
-          <tr><td>TypeScript</td><td>Static typing for application code.</td></tr>
-          <tr><td>Tailwind CSS</td><td>Utility-first styling.</td></tr>
-          <tr><td>Axios</td><td>HTTP communication with the server API.</td></tr>
-          <tr><td>React Hook Form + Zod</td><td>Form state management and schema validation.</td></tr>
-          <tr><td>Leaflet + React Leaflet</td><td>Interactive maps and location display.</td></tr>
-          <tr><td>Lucide React</td><td>Interface icons.</td></tr>
-          <tr><td>Sonner</td><td>Toast notifications.</td></tr>
-        </tbody>
-      </table>
+<table>
+<tr>
+<th>Technology</th>
+<th>Purpose</th>
+</tr>
+<tr><td>Next.js 16</td><td>React Framework</td></tr>
+<tr><td>React 19</td><td>User Interface</td></tr>
+<tr><td>TypeScript</td><td>Type Safety</td></tr>
+<tr><td>Tailwind CSS 4</td><td>Styling</td></tr>
+<tr><td>Axios</td><td>API Requests</td></tr>
+<tr><td>React Hook Form</td><td>Form Management</td></tr>
+<tr><td>Zod</td><td>Schema Validation</td></tr>
+<tr><td>React Leaflet</td><td>Interactive Maps</td></tr>
+<tr><td>Lucide React</td><td>Icons</td></tr>
+<tr><td>Sonner</td><td>Notifications</td></tr>
+</table>
 
-      <h3>Server-side package highlights</h3>
-      <table>
-        <thead><tr><th>Technology</th><th>Purpose</th></tr></thead>
-        <tbody>
-          <tr><td>Express</td><td>HTTP API and server routing.</td></tr>
-          <tr><td>Mongoose</td><td>MongoDB object modelling and database access.</td></tr>
-          <tr><td>JWT</td><td>Token-based authentication support.</td></tr>
-          <tr><td>bcryptjs</td><td>Password hashing.</td></tr>
-          <tr><td>Multer + file-type</td><td>File upload handling and file-type detection.</td></tr>
-          <tr><td>Cloudinary</td><td>Cloud media storage and management.</td></tr>
-          <tr><td>Nodemailer</td><td>Email sending.</td></tr>
-          <tr><td>Helmet, CORS, express-rate-limit</td><td>Security-related HTTP headers, cross-origin configuration and request limiting.</td></tr>
-          <tr><td>Zod</td><td>Data validation.</td></tr>
-          <tr><td>dotenv</td><td>Environment-variable configuration.</td></tr>
-        </tbody>
-      </table>
-      <p class="note">
-        The package lists indicate the technologies and libraries installed in the project.
-        A listed dependency does not by itself confirm that every feature is currently implemented
-        or configured.
-      </p>
-    </section>
+<h3>Backend</h3>
 
-    <section id="architecture">
-      <h2>5. High-level Architecture</h2>
-      <div class="panel">
-        <p><strong>Client application</strong> — Next.js, React and TypeScript user interface.</p>
-        <p style="text-align:center;color:#8190a8;font-size:1.4rem;margin:0">↕</p>
-        <p><strong>HTTP/API layer</strong> — Axios on the client communicates with the Express server.</p>
-        <p style="text-align:center;color:#8190a8;font-size:1.4rem;margin:0">↕</p>
-        <p><strong>Server application</strong> — Express and TypeScript handle API requests and application logic.</p>
-        <p style="text-align:center;color:#8190a8;font-size:1.4rem;margin:0">↕</p>
-        <p><strong>Data and external services</strong> — MongoDB via Mongoose; Cloudinary and email support through installed packages.</p>
-      </div>
-      <p class="muted">
-        This is a high-level representation based on the supplied package files and page descriptions.
-        Exact API routes, database collections and deployment infrastructure were not provided.
-      </p>
-    </section>
+<table>
+<tr>
+<th>Technology</th>
+<th>Purpose</th>
+</tr>
+<tr><td>Node.js</td><td>JavaScript Runtime</td></tr>
+<tr><td>Express.js 5</td><td>Backend Framework</td></tr>
+<tr><td>TypeScript</td><td>Type Safety</td></tr>
+<tr><td>MongoDB Atlas</td><td>Database</td></tr>
+<tr><td>Mongoose</td><td>Database Modeling</td></tr>
+<tr><td>JWT</td><td>Authentication</td></tr>
+<tr><td>Bcrypt.js</td><td>Password Hashing</td></tr>
+<tr><td>Cloudinary</td><td>Image Storage</td></tr>
+<tr><td>Multer</td><td>File Uploads</td></tr>
+<tr><td>Nodemailer</td><td>Email Integration</td></tr>
+<tr><td>Helmet</td><td>Security Headers</td></tr>
+<tr><td>Express Rate Limit</td><td>API Rate Limiting</td></tr>
+<tr><td>Zod</td><td>Data Validation</td></tr>
+</table>
 
-    <section id="commands">
-      <h2>6. Development Commands</h2>
-      <div class="grid">
-        <div class="tech-card">
-          <h3>Client</h3>
-          <p>Install dependencies:</p><p><code>npm install</code></p>
-          <p>Run development server:</p><p><code>npm run dev</code></p>
-          <p>Create production build:</p><p><code>npm run build</code></p>
-          <p>Run production server:</p><p><code>npm run start</code></p>
-          <p>Run lint:</p><p><code>npm run lint</code></p>
-        </div>
-        <div class="tech-card">
-          <h3>Server</h3>
-          <p>Install dependencies:</p><p><code>npm install</code></p>
-          <p>Run development server:</p><p><code>npm run dev</code></p>
-          <p>Build TypeScript:</p><p><code>npm run build</code></p>
-          <p>Run production server:</p><p><code>npm run start</code></p>
-          <p>Type-check:</p><p><code>npm run typecheck</code></p>
-          <p>Run admin setup script:</p><p><code>npm run admin:setup</code></p>
-        </div>
-      </div>
-      <p class="note">
-        Run each command from its respective client or server project directory.
-        Configure the required environment variables before starting the server.
-      </p>
-    </section>
+<h2 align="center">🔑 Demo Login Credentials</h2>
 
-    <footer>
-      Gazelle Global Properties — Project README
-    </footer>
-  </main>
-</body>
-</html>
+<p align="center">
+Explore the application using the following demonstration accounts.
+</p>
+
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Email</th>
+<th>Password</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Admin</strong></td>
+<td><code>admin@gazelleglobalproperties.com</code></td>
+<td><code>admin@gazelleglobalproperties.com</code></td>
+</tr>
+<tr>
+<td><strong>Staff</strong></td>
+<td><code>john@gazelleglobalproperties.com</code></td>
+<td><code>StrongPassword123!</code></td>
+</tr>
+<tr>
+<td><strong>Real Estate Agent</strong></td>
+<td><code>sarah@gazelleglobalproperties.com</code></td>
+<td><code>StrongPassword123!</code></td>
+</tr>
+</tbody>
+</table>
+
+<p>
+<strong>⚠️ Note:</strong> These credentials are for demonstration purposes only. Change or disable publicly accessible demo accounts before production use.
+</p>
+
+<h2 align="center">📂 Project Structure</h2>
+
+<pre>
+Gazelle-Global-Properties/
+│
+├── client/
+│ ├── public/
+│ ├── src/
+│ ├── package.json
+│ ├── tsconfig.json
+│ └── .env.local
+│
+├── server/
+│ ├── src/
+│ │ ├── config/
+│ │ ├── controllers/
+│ │ ├── middleware/
+│ │ ├── models/
+│ │ ├── routes/
+│ │ ├── scripts/
+│ │ ├── services/
+│ │ ├── utils/
+│ │ ├── app.ts
+│ │ └── server.ts
+│ │
+│ ├── package.json
+│ └── tsconfig.json
+│
+└── README.md
+</pre>
+
+<h2 align="center">🚀 Getting Started</h2>
+
+<h3>Prerequisites</h3>
+
+<ul>
+<li>Node.js</li>
+<li>npm</li>
+<li>Git</li>
+<li>MongoDB Atlas Account</li>
+<li>Cloudinary Account</li>
+</ul>
+
+<h3>1. Clone the Repository</h3>
+
+<pre><code>git clone https://github.com/manojLovesCoding/Gazelle-Global-Properties.git
+
+cd Gazelle-Global-Properties</code></pre>
+
+<h2 align="center">💻 Frontend Setup</h2>
+
+<h3>2. Navigate to Client</h3>
+
+<pre><code>cd client</code></pre>
+
+<h3>3. Install Dependencies</h3>
+
+<pre><code>npm install</code></pre>
+
+<h3>4. Configure Environment Variables</h3>
+
+<p>Create a <code>.env.local</code> file inside the <code>client</code> directory.</p>
+
+<pre><code>NEXT_PUBLIC_API_URL=http://localhost:5000/api</code></pre>
+
+<p>For production:</p>
+
+<pre><code>NEXT_PUBLIC_API_URL=https://your-backend.onrender.com/api</code></pre>
+
+<h3>5. Start Frontend</h3>
+
+<pre><code>npm run dev</code></pre>
+
+<p><strong>Frontend URL:</strong> http://localhost:3000</p>
+
+<h3>Frontend Scripts</h3>
+
+<table>
+<tr><th>Command</th><th>Description</th></tr>
+<tr><td><code>npm run dev</code></td><td>Start development server</td></tr>
+<tr><td><code>npm run build</code></td><td>Build production application</td></tr>
+<tr><td><code>npm run start</code></td><td>Start production server</td></tr>
+<tr><td><code>npm run lint</code></td><td>Run ESLint</td></tr>
+</table>
+
+<h2 align="center">🖥️ Backend Setup</h2>
+
+<h3>6. Navigate to Server</h3>
+
+<pre><code>cd server</code></pre>
+
+<h3>7. Install Dependencies</h3>
+
+<pre><code>npm install</code></pre>
+
+<h3>8. Configure Environment Variables</h3>
+
+<p>Create a <code>.env</code> file inside the <code>server</code> directory.</p>
+
+<pre><code>NODE_ENV=development
+PORT=5000
+
+MONGODB_URI=your_mongodb_connection_string
+
+JWT_SECRET=your_jwt_secret
+
+CLIENT_URL=http://localhost:3000
+
+CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+CLOUDINARY_API_KEY=your_cloudinary_api_key
+CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+
+EMAIL_USER=your_email_address
+EMAIL_PASS=your_email_password</code></pre>
+
+<p><strong>Note:</strong> These are example environment variable names. Use the exact names referenced in your backend source code. Never commit environment files or production credentials to GitHub.</p>
+
+<h3>9. Start Backend</h3>
+
+<pre><code>npm run dev</code></pre>
+
+<p><strong>Backend URL:</strong> http://localhost:5000</p>
+
+<h3>Backend Scripts</h3>
+
+<table>
+<tr><th>Command</th><th>Description</th></tr>
+<tr><td><code>npm run dev</code></td><td>Start development server</td></tr>
+<tr><td><code>npm run build</code></td><td>Compile TypeScript</td></tr>
+<tr><td><code>npm start</code></td><td>Start production server</td></tr>
+<tr><td><code>npm run typecheck</code></td><td>Check TypeScript errors</td></tr>
+<tr><td><code>npm run admin:setup</code></td><td>Create administrator account</td></tr>
+</table>
+
+<h2 align="center">🌐 Deployment</h2>
+
+<h3>Frontend Deployment – Vercel</h3>
+
+<ol>
+<li>Visit <a href="https://vercel.com/">Vercel</a>.</li>
+<li>Import your GitHub repository.</li>
+<li>Set the Root Directory to <code>client</code>.</li>
+<li>Select Next.js as the framework.</li>
+<li>Add the environment variable:</li>
+</ol>
+
+<pre><code>NEXT_PUBLIC_API_URL=https://your-backend.onrender.com/api</code></pre>
+
+<ol start="6">
+<li>Click <strong>Deploy</strong>.</li>
+</ol>
+
+<h3>Backend Deployment – Render</h3>
+
+<ol>
+<li>Visit <a href="https://render.com/">Render</a>.</li>
+<li>Create a new Web Service.</li>
+<li>Connect your GitHub repository.</li>
+<li>Set the Root Directory to <code>server</code>.</li>
+<li>Configure the following commands:</li>
+</ol>
+
+<p><strong>Build Command:</strong></p>
+
+<pre><code>npm install --include=dev &amp;&amp; npm run build</code></pre>
+
+<p><strong>Start Command:</strong></p>
+
+<pre><code>npm start</code></pre>
+
+<ol start="6">
+<li>Add the required backend environment variables.</li>
+<li>Click <strong>Deploy</strong>.</li>
+</ol>
+
+<h2 align="center">🏗️ Production Architecture</h2>
+
+<pre>
+USERS
+|
+v
+VERCEL - FRONTEND
+Next.js / React
+|
+| API Requests
+v
+RENDER - BACKEND
+Express / Node.js
+|
++-----+------+
+| |
+v v
+MongoDB Atlas Cloudinary
+Database Image Storage
+</pre>
+
+<h2 align="center">🔐 Security Features</h2>
+
+<ul>
+<li>JWT-based authentication</li>
+<li>Password hashing using Bcrypt.js</li>
+<li>HTTP security headers using Helmet</li>
+<li>API rate limiting</li>
+<li>CORS configuration</li>
+<li>Secure HTTP-only cookies</li>
+<li>Environment-based configuration</li>
+<li>Input validation using Zod</li>
+</ul>
+
+<h2 align="center">📝 Important Notes</h2>
+
+<ul>
+<li>Keep frontend and backend environment variables separate.</li>
+<li>Use <code>.env.local</code> for frontend local development.</li>
+<li>Use <code>.env</code> for backend local development.</li>
+<li>Configure production environment variables through Vercel and Render.</li>
+<li>Update CORS allowed origins when changing the frontend domain.</li>
+<li>Never expose backend secrets through <code>NEXT_PUBLIC_</code> variables.</li>
+<li>Ensure MongoDB Atlas allows connections from your deployed backend.</li>
+<li>Disable or rotate public demo accounts before production use.</li>
+</ul>
+
+<h2 align="center">👨‍💻 Author</h2>
+
+<p align="center">
+<strong>Manoj</strong>
+<br />
+<a href="https://github.com/manojLovesCoding">GitHub Profile</a>
+<br />
+<a href="https://github.com/manojLovesCoding/Gazelle-Global-Properties">Project Repository</a>
+</p>
+
+<h2 align="center">📄 License</h2>
+
+<p align="center">
+This project is licensed under the ISC License.
+</p>
+
+<p align="center">
+<strong>Made with ❤️ by Manoj</strong>
+</p>
